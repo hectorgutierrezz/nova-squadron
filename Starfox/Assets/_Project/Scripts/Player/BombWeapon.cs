@@ -42,6 +42,9 @@ namespace Starfox.Player
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             // Disparar amb el botó dret del ratolí (RMB)
             if (Input.GetMouseButtonDown(1) && Time.time >= nextBombTime && CurrentBombs > 0)
             {
@@ -68,9 +71,16 @@ namespace Starfox.Player
             GameEvents.TriggerBombsChanged(CurrentBombs);
 
             Transform muzzle = hierarchy.CenterMuzzle != null ? hierarchy.CenterMuzzle : transform;
-            Vector3 aimTarget = controller.CurrentAimPoint;
-            Vector3 direction = (aimTarget - muzzle.position).normalized;
-            Quaternion rotation = Quaternion.LookRotation(direction);
+            Vector3 aimTarget = controller != null
+                ? controller.CurrentAimPoint
+                : muzzle.position + muzzle.forward * 45f;
+
+            Vector3 direction = aimTarget - muzzle.position;
+            if (direction.sqrMagnitude < 0.0001f)
+            {
+                direction = muzzle.forward;
+            }
+            Quaternion rotation = Quaternion.LookRotation(direction.normalized);
 
             if (ObjectPool.Instance != null)
             {

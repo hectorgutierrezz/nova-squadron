@@ -23,6 +23,7 @@ namespace Starfox.Core
 
         private readonly Dictionary<string, Queue<GameObject>> poolDictionary = new Dictionary<string, Queue<GameObject>>();
         private readonly Dictionary<string, GameObject> prefabDictionary = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, Transform> containerDictionary = new Dictionary<string, Transform>();
 
         private void Awake()
         {
@@ -36,19 +37,32 @@ namespace Starfox.Core
             InitializePools();
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
         private void InitializePools()
         {
             foreach (var item in poolConfigurations)
             {
-                if (item.prefab == null) continue;
+                if (item.prefab == null || string.IsNullOrEmpty(item.poolKey)) continue;
+
+                if (poolDictionary.ContainsKey(item.poolKey))
+                {
+                    Debug.LogWarning($"[ObjectPool] Clau de pool duplicada ignorada: '{item.poolKey}'.");
+                    continue;
+                }
 
                 poolDictionary[item.poolKey] = new Queue<GameObject>();
                 prefabDictionary[item.poolKey] = item.prefab;
 
                 GameObject parentContainer = new GameObject($"Pool_{item.poolKey}");
                 parentContainer.transform.SetParent(transform);
+                containerDictionary[item.poolKey] = parentContainer.transform;
 
-                for (int i = 0; i < item.initialSize; i++)
+                int count = Mathf.Max(0, item.initialSize);
+                for (int i = 0; i < count; i++)
                 {
                     GameObject obj = Instantiate(item.prefab, parentContainer.transform);
                     obj.SetActive(false);
@@ -57,30 +71,38 @@ namespace Starfox.Core
             }
         }
 
+        public bool HasPool(string poolKey)
+        {
+            return !string.IsNullOrEmpty(poolKey) && poolDictionary.ContainsKey(poolKey);
+        }
+
         /// <summary>
         /// Obté un objecte actiu del pool configurat.
         /// </summary>
         public GameObject Spawn(string poolKey, Vector3 position, Quaternion rotation)
         {
-            if (!poolDictionary.ContainsKey(poolKey))
+            if (string.IsNullOrEmpty(poolKey) || !poolDictionary.ContainsKey(poolKey))
             {
                 Debug.LogWarning($"[ObjectPool] La clau de pool '{poolKey}' no existeix.");
                 return null;
             }
 
-            GameObject obj;
-            if (poolDictionary[poolKey].Count > 0)
+            Queue<GameObject> queue = poolDictionary[poolKey];
+            GameObject obj = null;
+
+            while (queue.Count > 0 && obj == null)
             {
-                obj = poolDictionary[poolKey].Dequeue();
-            }
-            else
-            {
-                // Expansió dinàmica si el pool s'esgota
-                obj = Instantiate(prefabDictionary[poolKey], transform);
+                obj = queue.Dequeue();
             }
 
-            obj.transform.position = position;
-            obj.transform.rotation = rotation;
+            if (obj == null)
+            {
+                // Expansió dinàmica si el pool s'esgota o contenia referències destruïdes
+                Transform parent = containerDictionary.TryGetValue(poolKey, out var container) ? container : transform;
+                obj = Instantiate(prefabDictionary[poolKey], parent);
+            }
+
+            obj.transform.SetPositionAndRotation(position, rotation);
             obj.SetActive(true);
 
             return obj;
@@ -93,8 +115,11 @@ namespace Starfox.Core
         {
             if (obj == null) return;
 
+            // Evita encuar dues vegades el mateix objecte si ja estava desactivat
+            if (!obj.activeSelf) return;
+
             obj.SetActive(false);
-            if (poolDictionary.ContainsKey(poolKey))
+            if (!string.IsNullOrEmpty(poolKey) && poolDictionary.ContainsKey(poolKey))
             {
                 poolDictionary[poolKey].Enqueue(obj);
             }

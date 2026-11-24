@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using Starfox.Core;
 
 namespace Starfox.Player
 {
@@ -7,6 +8,7 @@ namespace Starfox.Player
     /// Gestiona la maniobra del Barrel Roll (doble gir ràpid sobre l'eix Z local)
     /// proporcionant una finestra d'invulnerabilitat temporal davant projectils.
     /// </summary>
+    [DefaultExecutionOrder(-15)]
     public class BarrelRoll : MonoBehaviour
     {
         [Header("Configuració")]
@@ -25,17 +27,36 @@ namespace Starfox.Player
         private bool isRolling = false;
         private float lastRollTime = -999f;
         private ArwingShipHierarchy hierarchy;
+        private PlayerShipController shipController;
+        private Coroutine rollCoroutine;
 
         public bool IsRolling => isRolling;
         public bool IsInvulnerable => isRolling;
+        public float CurrentRollOffset { get; private set; }
 
         private void Awake()
         {
             hierarchy = GetComponent<ArwingShipHierarchy>();
+            shipController = GetComponent<PlayerShipController>();
+        }
+
+        private void OnDisable()
+        {
+            if (rollCoroutine != null)
+            {
+                StopCoroutine(rollCoroutine);
+                rollCoroutine = null;
+            }
+            isRolling = false;
+            CurrentRollOffset = 0f;
+            if (shieldSpiralVFX != null) shieldSpiralVFX.Stop();
         }
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             // Activació amb la tecla Espai
             if (Input.GetKeyDown(KeyCode.Space) && CanRoll())
             {
@@ -43,7 +64,7 @@ namespace Starfox.Player
                 float hInput = Input.GetAxisRaw("Horizontal");
                 int rollDirection = hInput < 0 ? 1 : -1; // 1: Esquerra, -1: Dreta
 
-                StartCoroutine(PerformRoll(rollDirection));
+                rollCoroutine = StartCoroutine(PerformRoll(rollDirection));
             }
         }
 
@@ -55,32 +76,44 @@ namespace Starfox.Player
         private IEnumerator PerformRoll(int direction)
         {
             isRolling = true;
+            CurrentRollOffset = 0f;
             lastRollTime = Time.time;
 
             if (shieldSpiralVFX != null) shieldSpiralVFX.Play();
             if (audioSource != null && rollSound != null) audioSource.PlayOneShot(rollSound);
 
             Transform targetVisuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
-            Quaternion startRot = targetVisuals.localRotation;
+            Quaternion standaloneStartRot = targetVisuals.localRotation;
 
             float elapsed = 0f;
-            while (elapsed < rollDuration)
+            float safeDuration = Mathf.Max(0.05f, rollDuration);
+
+            while (elapsed < safeDuration)
             {
                 elapsed += Time.deltaTime;
-                float progress = elapsed / rollDuration;
+                float progress = Mathf.Clamp01(elapsed / safeDuration);
+                float eased = progress * progress * (3f - 2f * progress);
 
-                // Rotació sobre l'eix Z
-                float currentAngle = Mathf.Lerp(0f, totalDegrees * direction, progress);
-                targetVisuals.localRotation = Quaternion.Euler(0f, 0f, currentAngle);
+                CurrentRollOffset = Mathf.Lerp(0f, totalDegrees * direction, eased);
+
+                // Si hi ha PlayerShipController, ell compon CurrentRollOffset sobre el banking/apuntat en directe
+                if (shipController == null)
+                {
+                    targetVisuals.localRotation = standaloneStartRot * Quaternion.Euler(0f, 0f, CurrentRollOffset);
+                }
 
                 yield return null;
             }
 
-            // Retorn a la rotació inicial
-            targetVisuals.localRotation = startRot;
+            CurrentRollOffset = 0f;
+            if (shipController == null)
+            {
+                targetVisuals.localRotation = standaloneStartRot;
+            }
 
             if (shieldSpiralVFX != null) shieldSpiralVFX.Stop();
             isRolling = false;
+            rollCoroutine = null;
         }
     }
 }

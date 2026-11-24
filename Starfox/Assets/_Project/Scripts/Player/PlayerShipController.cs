@@ -1,4 +1,5 @@
 using UnityEngine;
+using Starfox.Core;
 
 namespace Starfox.Player
 {
@@ -6,6 +7,7 @@ namespace Starfox.Player
     /// Controla el moviment de la nau a l'espai local X/Y restringit pel raïl,
     /// l'orientació visual (banking i pitch) i l'apuntat amb ratolí cap a un pla de mira 3D.
     /// </summary>
+    [DefaultExecutionOrder(-10)]
     [RequireComponent(typeof(ArwingShipHierarchy))]
     public class PlayerShipController : MonoBehaviour
     {
@@ -28,31 +30,61 @@ namespace Starfox.Player
         [Header("Apuntat amb Ratolí")]
         [Tooltip("Distància per davant de la nau on es projecta el punt de mira.")]
         [SerializeField] private float aimPlaneDistance = 45f;
-        [SerializeField] private float maxAimAngle = 20f;
+        [Tooltip("Semi-angle màxim del con d'apuntat frontal en graus.")]
+        [SerializeField] private float maxAimAngle = 25f;
 
         private ArwingShipHierarchy hierarchy;
         private BarrelRoll barrelRoll;
 
         private Vector2 currentVelocity;
-        private Vector3 localPosition;
+        private Vector2 velocitySmooth;
         private Vector3 currentAimPoint;
+        private Quaternion smoothedVisualRotation = Quaternion.identity;
 
         public Vector3 CurrentAimPoint => currentAimPoint;
+        public float AimPlaneDistance => aimPlaneDistance;
 
         private void Awake()
         {
             hierarchy = GetComponent<ArwingShipHierarchy>();
             barrelRoll = GetComponent<BarrelRoll>();
+            if (railMover == null) railMover = GetComponentInParent<RailMover>();
             if (mainCamera == null) mainCamera = Camera.main;
 
-            localPosition = transform.localPosition;
+            Vector3 forward = transform.parent != null ? transform.parent.forward : Vector3.forward;
+            currentAimPoint = transform.position + forward * aimPlaneDistance;
+
+            Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
+            smoothedVisualRotation = visuals.localRotation;
         }
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            {
+                currentVelocity = Vector2.zero;
+                velocitySmooth = Vector2.zero;
+                return;
+            }
+
             HandleMovement();
             HandleAiming();
             HandleVisualRotation();
+        }
+
+        public void ResetShipState(Vector3 newLocalPosition)
+        {
+            currentVelocity = Vector2.zero;
+            velocitySmooth = Vector2.zero;
+            transform.localPosition = newLocalPosition;
+
+            Vector3 forward = transform.parent != null ? transform.parent.forward : Vector3.forward;
+            currentAimPoint = transform.position + forward * aimPlaneDistance;
+            smoothedVisualRotation = Quaternion.identity;
+
+            Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
+            visuals.localRotation = Quaternion.identity;
         }
 
         private void HandleMovement()
@@ -60,65 +92,99 @@ namespace Starfox.Player
             float inputX = Input.GetAxis("Horizontal"); // A/D o Fletxes
             float inputY = Input.GetAxis("Vertical");   // W/S o Fletxes
 
-            // Càlcul de la nova posició en espai local respecte al raïl
-            float targetX = localPosition.x + inputX * horizontalSpeed * Time.deltaTime;
-            float targetY = localPosition.y + inputY * verticalSpeed * Time.deltaTime;
+            // Suavitzat independent del framerate sobre la velocitat objectiu
+            Vector2 targetVel = new Vector2(inputX * horizontalSpeed, inputY * verticalSpeed);
+            currentVelocity.x = Mathf.SmoothDamp(currentVelocity.x, targetVel.x, ref velocitySmooth.x, smoothTime);
+            currentVelocity.y = Mathf.SmoothDamp(currentVelocity.y, targetVel.y, ref velocitySmooth.y, smoothTime);
+
+            Vector3 localPos = transform.localPosition;
+            localPos.x += currentVelocity.x * Time.deltaTime;
+            localPos.y += currentVelocity.y * Time.deltaTime;
 
             // Restringir als límits del raïl (si hi ha RailMover assignat)
             float limitX = railMover != null ? railMover.LimitX : 14f;
             float limitY = railMover != null ? railMover.LimitY : 8f;
 
-            targetX = Mathf.Clamp(targetX, -limitX, limitX);
-            targetY = Mathf.Clamp(targetY, -limitY, limitY);
+            if (localPos.x <= -limitX && currentVelocity.x < 0f) currentVelocity.x = 0f;
+            else if (localPos.x >= limitX && currentVelocity.x > 0f) currentVelocity.x = 0f;
 
-            // Desplaçament suau
-            localPosition.x = Mathf.SmoothDamp(localPosition.x, targetX, ref currentVelocity.x, smoothTime);
-            localPosition.y = Mathf.SmoothDamp(localPosition.y, targetY, ref currentVelocity.y, smoothTime);
+            if (localPos.y <= -limitY && currentVelocity.y < 0f) currentVelocity.y = 0f;
+            else if (localPos.y >= limitY && currentVelocity.y > 0f) currentVelocity.y = 0f;
 
-            transform.localPosition = localPosition;
+            localPos.x = Mathf.Clamp(localPos.x, -limitX, limitX);
+            localPos.y = Mathf.Clamp(localPos.y, -limitY, limitY);
+
+            transform.localPosition = localPos;
         }
 
         private void HandleAiming()
         {
-            if (mainCamera == null) return;
+            Vector3 forward = transform.parent != null ? transform.parent.forward : Vector3.forward;
+            Vector3 planeCenter = transform.position + forward * aimPlaneDistance;
 
-            // Projectar la posició de la pantalla del ratolí cap a un pla 3D davant de la nau
-            Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
-            Plane aimPlane = new Plane(-mainCamera.transform.forward, transform.position + Vector3.forward * aimPlaneDistance);
-
-            if (aimPlane.Raycast(ray, out float enter))
+            if (mainCamera == null) mainCamera = Camera.main;
+            if (mainCamera == null)
             {
-                currentAimPoint = ray.GetPoint(enter);
+                currentAimPoint = planeCenter;
+                return;
+            }
+
+            // Projectar la posició de la pantalla del ratolí cap al pla frontal perpendicular al raïl
+            Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
+            Plane aimPlane = new Plane(-forward, planeCenter);
+
+            if (aimPlane.Raycast(ray, out float enter) && enter > 0f)
+            {
+                Vector3 rawPoint = ray.GetPoint(enter);
+                Vector3 offset = rawPoint - planeCenter;
+
+                // Limitar l'apuntat al con frontal (±maxAimAngle)
+                float maxRadius = Mathf.Tan(maxAimAngle * Mathf.Deg2Rad) * aimPlaneDistance;
+                if (offset.magnitude > maxRadius)
+                {
+                    offset = offset.normalized * maxRadius;
+                }
+
+                currentAimPoint = planeCenter + offset;
             }
             else
             {
-                currentAimPoint = transform.position + Vector3.forward * aimPlaneDistance;
+                currentAimPoint = planeCenter;
             }
         }
 
         private void HandleVisualRotation()
         {
-            // Si estem fent un Barrel Roll, el rotador del BarrelRoll té el control de la malla
-            if (barrelRoll != null && barrelRoll.IsRolling) return;
-
             float inputX = Input.GetAxis("Horizontal");
             float inputY = Input.GetAxis("Vertical");
 
             // Banking: rotació sobre Z local en moure's a esquerra/dreta
             float targetRoll = -inputX * maxBankAngle;
 
-            // Pitch: rotació sobre X local en pujar/baixar
-            float targetPitch = -inputY * maxPitchAngle;
-
-            // Lleuger Yaw cap al punt de mira
+            // Orientació del morro (Yaw i Pitch) cap al punt de mira dins el con
             Vector3 aimDirection = (currentAimPoint - transform.position).normalized;
             Vector3 localAimDir = transform.parent != null ? transform.parent.InverseTransformDirection(aimDirection) : aimDirection;
-            float targetYaw = Mathf.Clamp(localAimDir.x * 20f, -maxAimAngle, maxAimAngle);
+
+            float aimYaw = Mathf.Atan2(localAimDir.x, Mathf.Max(0.01f, localAimDir.z)) * Mathf.Rad2Deg;
+            float aimPitch = -Mathf.Atan2(localAimDir.y, Mathf.Max(0.01f, localAimDir.z)) * Mathf.Rad2Deg;
+
+            float targetYaw = Mathf.Clamp(aimYaw * 0.7f, -maxAimAngle, maxAimAngle);
+            float targetPitch = Mathf.Clamp((-inputY * maxPitchAngle) + (aimPitch * 0.5f), -(maxPitchAngle + maxAimAngle), maxPitchAngle + maxAimAngle);
 
             Quaternion targetRotation = Quaternion.Euler(targetPitch, targetYaw, targetRoll);
+            float t = 1f - Mathf.Exp(-rotationSpeed * Time.deltaTime);
+            smoothedVisualRotation = Quaternion.Slerp(smoothedVisualRotation, targetRotation, t);
 
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
-            visuals.localRotation = Quaternion.Slerp(visuals.localRotation, targetRotation, rotationSpeed * Time.deltaTime);
+            if (barrelRoll != null && barrelRoll.IsRolling)
+            {
+                // Compondre el gir del Barrel Roll sobre la rotació base sense salts visuals
+                visuals.localRotation = smoothedVisualRotation * Quaternion.Euler(0f, 0f, barrelRoll.CurrentRollOffset);
+            }
+            else
+            {
+                visuals.localRotation = smoothedVisualRotation;
+            }
         }
 
         private void OnDrawGizmosSelected()

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Starfox.Core;
 
 namespace Starfox.Player
 {
@@ -6,6 +7,7 @@ namespace Starfox.Player
     /// Gestiona l'avanç constant al llarg de l'eix Z (raïl recte de Starfox)
     /// i defineix els límits rectangulars X/Y per a la nau del jugador.
     /// </summary>
+    [DefaultExecutionOrder(-20)]
     public class RailMover : MonoBehaviour
     {
         [Header("Velocitat d'avanç en el raïl (+Z)")]
@@ -25,9 +27,24 @@ namespace Starfox.Player
         public float LimitX => limitX;
         public float LimitY => limitY;
         public bool IsPaused => isPaused;
+        public Transform PlayerShip => playerShip;
+
+        private void Awake()
+        {
+            if (playerShip == null)
+            {
+                var controller = GetComponentInChildren<PlayerShipController>();
+                if (controller != null) playerShip = controller.transform;
+            }
+        }
 
         private void Update()
         {
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            {
+                return;
+            }
+
             if (!isPaused)
             {
                 // Avanç continu en Z (espai món)

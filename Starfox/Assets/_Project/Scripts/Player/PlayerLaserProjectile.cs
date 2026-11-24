@@ -6,6 +6,8 @@ namespace Starfox.Player
     /// <summary>
     /// Projectil làser disparat pel jugador que viatja a alta velocitat cap al punt d'apuntat.
     /// </summary>
+    [RequireComponent(typeof(Collider))]
+    [RequireComponent(typeof(Rigidbody))]
     public class PlayerLaserProjectile : MonoBehaviour
     {
         [Header("Paràmetres")]
@@ -13,21 +15,41 @@ namespace Starfox.Player
         [SerializeField] private float lifetime = 2.5f;
         [SerializeField] private float damage = 25f;
         [SerializeField] private string poolKey = "PlayerLaser";
+        [SerializeField] private string impactVFXPoolKey = "LaserImpactVFX";
 
         private float currentLifeTime = 0f;
+        private bool hasImpacted = false;
+
+        private void Awake()
+        {
+            if (TryGetComponent<Rigidbody>(out var rb))
+            {
+                rb.isKinematic = true;
+                rb.useGravity = false;
+            }
+
+            if (TryGetComponent<Collider>(out var col))
+            {
+                col.isTrigger = true;
+            }
+        }
 
         private void OnEnable()
         {
             currentLifeTime = 0f;
+            hasImpacted = false;
         }
 
         private void Update()
         {
+            if (hasImpacted) return;
+
             transform.position += transform.forward * (speed * Time.deltaTime);
 
             currentLifeTime += Time.deltaTime;
             if (currentLifeTime >= lifetime)
             {
+                hasImpacted = true;
                 ReturnToPool();
             }
         }
@@ -39,11 +61,21 @@ namespace Starfox.Player
 
         private void OnTriggerEnter(Collider other)
         {
-            // Ignorar el jugador
-            if (other.CompareTag("Player")) return;
+            if (hasImpacted) return;
+
+            // Ignorar la nau del jugador i els propis projectils
+            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
+            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
+
+            hasImpacted = true;
 
             // Detecció d'enemics (IDamageable del Bloc 4)
             // if (other.TryGetComponent<IDamageable>(out var target)) target.TakeDamage(damage);
+
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(impactVFXPoolKey))
+            {
+                ObjectPool.Instance.Spawn(impactVFXPoolKey, transform.position, Quaternion.LookRotation(-transform.forward));
+            }
 
             ReturnToPool();
         }

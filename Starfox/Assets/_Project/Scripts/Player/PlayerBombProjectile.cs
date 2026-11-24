@@ -7,10 +7,13 @@ namespace Starfox.Player
     /// Projectil de bomba intel·ligent que viatja cap al punt d'apuntat i detona
     /// per contacte o temps límit aplicant dany en àrea amb OverlapSphere.
     /// </summary>
+    [RequireComponent(typeof(Collider))]
+    [RequireComponent(typeof(Rigidbody))]
     public class PlayerBombProjectile : MonoBehaviour
     {
         [Header("Cinemàtica")]
-        [SerializeField] private float speed = 50f;
+        [Tooltip("Velocitat en espai món (amb raïl a 25 u/s, 62.5 u/s recorre 45u en 1.2s).")]
+        [SerializeField] private float speed = 62.5f;
         [SerializeField] private float lifetime = 1.2f;
 
         [Header("Dany en Àrea (Explosió)")]
@@ -23,14 +26,32 @@ namespace Starfox.Player
         [SerializeField] private AudioClip explosionSFX;
 
         private float currentLifetime = 0f;
+        private bool hasDetonated = false;
+
+        private void Awake()
+        {
+            if (TryGetComponent<Rigidbody>(out var rb))
+            {
+                rb.isKinematic = true;
+                rb.useGravity = false;
+            }
+
+            if (TryGetComponent<Collider>(out var col))
+            {
+                col.isTrigger = true;
+            }
+        }
 
         private void OnEnable()
         {
             currentLifetime = 0f;
+            hasDetonated = false;
         }
 
         private void Update()
         {
+            if (hasDetonated) return;
+
             transform.position += transform.forward * (speed * Time.deltaTime);
 
             currentLifetime += Time.deltaTime;
@@ -42,12 +63,20 @@ namespace Starfox.Player
 
         private void OnTriggerEnter(Collider other)
         {
-            if (other.CompareTag("Player")) return;
+            if (hasDetonated) return;
+
+            // Ignorar la nau del jugador i els propis projectils
+            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
+            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
+
             Detonate();
         }
 
         public void Detonate()
         {
+            if (hasDetonated) return;
+            hasDetonated = true;
+
             // Dany en àrea amb OverlapSphere
             Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
             foreach (var hit in hits)
@@ -56,9 +85,14 @@ namespace Starfox.Player
             }
 
             // Invocar VFX d'explosió del pool
-            if (ObjectPool.Instance != null && !string.IsNullOrEmpty(explosionVFXPoolKey))
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(explosionVFXPoolKey))
             {
                 ObjectPool.Instance.Spawn(explosionVFXPoolKey, transform.position, Quaternion.identity);
+            }
+
+            if (explosionSFX != null)
+            {
+                AudioSource.PlayClipAtPoint(explosionSFX, transform.position);
             }
 
             ReturnToPool();

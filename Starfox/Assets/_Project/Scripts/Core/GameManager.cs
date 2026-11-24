@@ -30,9 +30,11 @@ namespace Starfox.Core
         [SerializeField] private string gameplayScene = "Gameplay";
         [SerializeField] private string creditsScene = "Credits";
 
-        public GameState CurrentState { get; private set; } = GameState.MainMenu;
+        public GameState CurrentState { get; private set; } = GameState.Playing;
 
         public int CurrentCheckpointIndex { get; private set; } = 0; // 0: Inici, 1: CP1, 2: CP2, 3: Boss
+
+        private Coroutine respawnCoroutine;
 
         private void Awake()
         {
@@ -46,6 +48,14 @@ namespace Starfox.Core
             DontDestroyOnLoad(gameObject);
 
             ResetGameSession();
+            SyncInitialStateFromActiveScene();
+        }
+
+        private void SyncInitialStateFromActiveScene()
+        {
+            string activeScene = SceneManager.GetActiveScene().name;
+            bool isMenuScene = activeScene == mainMenuScene || activeScene == creditsScene;
+            SetState(isMenuScene ? GameState.MainMenu : GameState.Playing);
         }
 
         private void OnEnable()
@@ -62,10 +72,27 @@ namespace Starfox.Core
             GameEvents.OnBossDefeated -= HandleBossDefeated;
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Time.timeScale = 1f;
+                Instance = null;
+            }
+        }
+
         public void ResetGameSession()
         {
+            StopRespawnRoutine();
             CurrentLives = initialLives;
             CurrentCheckpointIndex = 0;
+            GameEvents.TriggerLivesChanged(CurrentLives);
+        }
+
+        public void AddLife(int amount = 1)
+        {
+            if (amount <= 0) return;
+            CurrentLives = Mathf.Clamp(CurrentLives + amount, 0, maxLives);
             GameEvents.TriggerLivesChanged(CurrentLives);
         }
 
@@ -89,13 +116,16 @@ namespace Starfox.Core
 
         private void HandlePlayerDied()
         {
-            CurrentLives--;
+            if (CurrentState != GameState.Playing) return;
+
+            CurrentLives = Mathf.Max(0, CurrentLives - 1);
             GameEvents.TriggerLivesChanged(CurrentLives);
 
             if (CurrentLives > 0)
             {
                 // Reaparició des de l'últim checkpoint assolit
-                StartCoroutine(RespawnRoutine());
+                StopRespawnRoutine();
+                respawnCoroutine = StartCoroutine(RespawnRoutine());
             }
             else
             {
@@ -104,9 +134,19 @@ namespace Starfox.Core
             }
         }
 
+        private void StopRespawnRoutine()
+        {
+            if (respawnCoroutine != null)
+            {
+                StopCoroutine(respawnCoroutine);
+                respawnCoroutine = null;
+            }
+        }
+
         private IEnumerator RespawnRoutine()
         {
             yield return new WaitForSeconds(2.0f);
+            respawnCoroutine = null;
             // El RailMover / CheckpointManager s'encarregarà de reubicar la nau
             GameEvents.TriggerCheckpointReached(CurrentCheckpointIndex);
         }

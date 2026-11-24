@@ -42,11 +42,25 @@ namespace Starfox.Player
 
         private void Reset()
         {
-            // Intent d'auto-assignació en afegir el component
-            if (visualsContainer == null)
+            // Auto-assignació dels nodes estàndard documentats a ARWING_SETUP.md
+            if (visualsContainer == null) visualsContainer = transform.Find("Visuals");
+            if (hull == null) hull = transform.Find("Visuals/Hull");
+            if (leftWing == null) leftWing = transform.Find("Visuals/LeftWing");
+            if (rightWing == null) rightWing = transform.Find("Visuals/RightWing");
+
+            if (leftMuzzle == null) leftMuzzle = transform.Find("Muzzles/LeftMuzzle");
+            if (rightMuzzle == null) rightMuzzle = transform.Find("Muzzles/RightMuzzle");
+            if (centerMuzzle == null) centerMuzzle = transform.Find("Muzzles/CenterMuzzle");
+
+            if (leftEngineVFX == null)
             {
-                var vis = transform.Find("Visuals");
-                if (vis != null) visualsContainer = vis;
+                Transform leftEngine = transform.Find("Engines/LeftEngineTrail");
+                if (leftEngine != null) leftEngineVFX = leftEngine.GetComponent<ParticleSystem>();
+            }
+            if (rightEngineVFX == null)
+            {
+                Transform rightEngine = transform.Find("Engines/RightEngineTrail");
+                if (rightEngine != null) rightEngineVFX = rightEngine.GetComponent<ParticleSystem>();
             }
         }
     }

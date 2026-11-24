@@ -35,5 +35,24 @@ namespace Starfox.Core
 
         public static void TriggerCheckpointReached(int index) => OnCheckpointReached?.Invoke(index);
         public static void TriggerBossDefeated() => OnBossDefeated?.Invoke();
+
+        /// <summary>
+        /// Neteja tots els subscriptors estàtics en reiniciar el domini o Play Mode.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ClearAllListeners()
+        {
+            OnShieldChanged = null;
+            OnLivesChanged = null;
+            OnBombsChanged = null;
+            OnLaserLevelChanged = null;
+
+            OnPlayerDamaged = null;
+            OnPlayerDied = null;
+            OnPlayerRespawned = null;
+
+            OnCheckpointReached = null;
+            OnBossDefeated = null;
+        }
     }
 }

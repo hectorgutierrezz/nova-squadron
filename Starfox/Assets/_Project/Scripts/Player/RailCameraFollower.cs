@@ -6,6 +6,7 @@ namespace Starfox.Player
     /// Càmera en 3a persona que acompanya el raïl amb amortiment suau (damping)
     /// cap a la posició de la nau en els eixos X i Y.
     /// </summary>
+    [DefaultExecutionOrder(10)]
     public class RailCameraFollower : MonoBehaviour
     {
         [Header("Objectius")]
@@ -15,29 +16,81 @@ namespace Starfox.Player
         [Header("Distància i Offset")]
         [SerializeField] private Vector3 offset = new Vector3(0f, 2.5f, -9f);
 
-        [Header("Suavitzat (Damping)")]
+        [Header("Suavitzat i Límits (Damping)")]
         [SerializeField] private float smoothSpeedX = 5f;
         [SerializeField] private float smoothSpeedY = 5f;
+        [Range(0f, 1f)]
+        [Tooltip("Fracció del desplaçament lateral/vertical de la nau que segueix la càmera per mantenir el corredor enquadrat.")]
+        [SerializeField] private float followRatio = 0.8f;
+
+        private RailMover railMover;
+
+        private void Awake()
+        {
+            if (railTransform == null)
+            {
+                railMover = FindAnyObjectByType<RailMover>();
+                if (railMover != null) railTransform = railMover.transform;
+            }
+            else
+            {
+                railMover = railTransform.GetComponent<RailMover>();
+            }
+
+            if (shipTransform == null && railMover != null)
+            {
+                shipTransform = railMover.PlayerShip;
+            }
+        }
+
+        private void Start()
+        {
+            SnapToTarget();
+        }
+
+        public void SnapToTarget()
+        {
+            if (railTransform == null || shipTransform == null) return;
+
+            Vector3 targetPos = ComputeTargetPosition();
+            transform.position = targetPos;
+            transform.LookAt(shipTransform.position + Vector3.forward * 15f);
+        }
 
         private void LateUpdate()
         {
             if (railTransform == null || shipTransform == null) return;
 
-            // La posició Z va estrictament vinculada al raïl
-            float targetZ = railTransform.position.z + offset.z;
+            Vector3 desired = ComputeTargetPosition();
+            float tx = 1f - Mathf.Exp(-smoothSpeedX * Time.deltaTime);
+            float ty = 1f - Mathf.Exp(-smoothSpeedY * Time.deltaTime);
 
-            // Les posicions X i Y segueixen la nau amb lerp suau
-            float currentX = transform.position.x;
-            float currentY = transform.position.y;
+            float nextX = Mathf.Lerp(transform.position.x, desired.x, tx);
+            float nextY = Mathf.Lerp(transform.position.y, desired.y, ty);
 
-            float targetX = Mathf.Lerp(currentX, shipTransform.position.x + offset.x, smoothSpeedX * Time.deltaTime);
-            float targetY = Mathf.Lerp(currentY, shipTransform.position.y + offset.y, smoothSpeedY * Time.deltaTime);
-
-            transform.position = new Vector3(targetX, targetY, targetZ);
+            transform.position = new Vector3(nextX, nextY, desired.z);
 
             // Lleugera mirada cap a la part davantera de la nau
             Vector3 lookTarget = shipTransform.position + Vector3.forward * 15f;
             transform.LookAt(lookTarget);
+        }
+
+        private Vector3 ComputeTargetPosition()
+        {
+            float shipOffsetX = shipTransform.position.x - railTransform.position.x;
+            float shipOffsetY = shipTransform.position.y - railTransform.position.y;
+
+            float targetX = railTransform.position.x + shipOffsetX * followRatio + offset.x;
+            float targetY = railTransform.position.y + shipOffsetY * followRatio + offset.y;
+
+            if (railMover != null)
+            {
+                targetX = Mathf.Clamp(targetX, railTransform.position.x - railMover.LimitX, railTransform.position.x + railMover.LimitX);
+                targetY = Mathf.Clamp(targetY, railTransform.position.y - railMover.LimitY, railTransform.position.y + railMover.LimitY);
+            }
+
+            float targetZ = railTransform.position.z + offset.z;
+            return new Vector3(targetX, targetY, targetZ);
         }
     }
 }
