@@ -1,0 +1,78 @@
+# Unity generated folders (both root and nested project folders)
+.utmp/
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+*.log
+
+# Blender backup files
+*.blend1
+*.blend1.meta
+
+# Visual Studio / Rider / VSCode / JetBrains / Gradle
+.vs/
+.vscode/
+.idea/
+.gradle/
+.consulo/
+ExportedObj/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.DotSettings.user
+
+# Unity3D generated meta / package / crash files
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+mono_crash.*
+
+# Asset Store & Addressables / Visual Scripting / TestRunner cache
+[Aa]ssets/AssetStoreTools*
+[Aa]ssets/Plugins/Editor/JetBrains*
+[Aa]ssets/AddressableAssetsData/link.xml*
+[Aa]ssets/AddressableAssetsData/*/*.bin*
+[Aa]ssets/Addressables_Temp*
+[Aa]ssets/StreamingAssets/aa*
+[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+[Aa]ssets/[Ss]ceneDependencyCache*
+[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db*
+[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers*
+InitTestScene*.unity*
+ServerData/
+*.apk
+*.aab
+*.unitypackage
+*.unitypackage.meta
+*.app
+
+# Delivery archives & local binaries (keep out of source repo)
+*.zip
+*.avi
+*.mp4
+Binari/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
