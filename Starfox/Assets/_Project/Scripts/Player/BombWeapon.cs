@@ -1,0 +1,86 @@
+using UnityEngine;
+using Starfox.Core;
+
+namespace Starfox.Player
+{
+    /// <summary>
+    /// Gestiona l'inventari i llançament de Bombes intel·ligents amb el botó dret del ratolí (RMB).
+    /// </summary>
+    [RequireComponent(typeof(PlayerShipController))]
+    [RequireComponent(typeof(ArwingShipHierarchy))]
+    public class BombWeapon : MonoBehaviour
+    {
+        [Header("Inventari")]
+        [SerializeField] private int initialBombs = 3;
+        [SerializeField] private int maxBombs = 5;
+        [SerializeField] private float cooldownBetweenBombs = 1.5f;
+
+        [Header("Configuració de Pool")]
+        [SerializeField] private string bombPoolKey = "PlayerBomb";
+
+        [Header("Àudio")]
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip launchSFX;
+
+        public int CurrentBombs { get; private set; }
+
+        private PlayerShipController controller;
+        private ArwingShipHierarchy hierarchy;
+        private float nextBombTime = 0f;
+
+        private void Awake()
+        {
+            controller = GetComponent<PlayerShipController>();
+            hierarchy = GetComponent<ArwingShipHierarchy>();
+            CurrentBombs = initialBombs;
+        }
+
+        private void Start()
+        {
+            GameEvents.TriggerBombsChanged(CurrentBombs);
+        }
+
+        private void Update()
+        {
+            // Disparar amb el botó dret del ratolí (RMB)
+            if (Input.GetMouseButtonDown(1) && Time.time >= nextBombTime && CurrentBombs > 0)
+            {
+                LaunchBomb();
+            }
+        }
+
+        public void AddBomb(int amount = 1)
+        {
+            CurrentBombs = Mathf.Clamp(CurrentBombs + amount, 0, maxBombs);
+            GameEvents.TriggerBombsChanged(CurrentBombs);
+        }
+
+        public void ResetBombs()
+        {
+            CurrentBombs = initialBombs;
+            GameEvents.TriggerBombsChanged(CurrentBombs);
+        }
+
+        private void LaunchBomb()
+        {
+            CurrentBombs--;
+            nextBombTime = Time.time + cooldownBetweenBombs;
+            GameEvents.TriggerBombsChanged(CurrentBombs);
+
+            Transform muzzle = hierarchy.CenterMuzzle != null ? hierarchy.CenterMuzzle : transform;
+            Vector3 aimTarget = controller.CurrentAimPoint;
+            Vector3 direction = (aimTarget - muzzle.position).normalized;
+            Quaternion rotation = Quaternion.LookRotation(direction);
+
+            if (ObjectPool.Instance != null)
+            {
+                ObjectPool.Instance.Spawn(bombPoolKey, muzzle.position, rotation);
+            }
+
+            if (audioSource != null && launchSFX != null)
+            {
+                audioSource.PlayOneShot(launchSFX);
+            }
+        }
+    }
+}
