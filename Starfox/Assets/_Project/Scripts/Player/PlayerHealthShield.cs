@@ -318,6 +318,22 @@ namespace Starfox.Player
                 TakeDamage(defaultSolidCollisionDamage, isSolidCollision: true);
                 return;
             }
+
+            // Col·lisió per xoc directe contra naus enemigues
+            if (target.CompareTag("Enemy") || target.GetComponentInParent<Starfox.Enemies.EnemyBase>() != null)
+            {
+                TakeDamage(defaultSolidCollisionDamage, isSolidCollision: true);
+                if (target.TryGetComponent<Starfox.Enemies.IDamageable>(out var enemy))
+                {
+                    enemy.TakeDamage(50f);
+                }
+                else
+                {
+                    var parentEnemy = target.GetComponentInParent<Starfox.Enemies.IDamageable>();
+                    if (parentEnemy != null) parentEnemy.TakeDamage(50f);
+                }
+                return;
+            }
         }
         #endregion
     }

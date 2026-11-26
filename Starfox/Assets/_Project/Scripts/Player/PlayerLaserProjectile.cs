@@ -1,5 +1,6 @@
 using UnityEngine;
 using Starfox.Core;
+using Starfox.Enemies;
 
 namespace Starfox.Player
 {
@@ -69,8 +70,16 @@ namespace Starfox.Player
 
             hasImpacted = true;
 
-            // Detecció d'enemics (IDamageable del Bloc 4)
-            // if (other.TryGetComponent<IDamageable>(out var target)) target.TakeDamage(damage);
+            // Detecció d'enemics i entitats destructibles (IDamageable)
+            if (other.TryGetComponent<IDamageable>(out var target))
+            {
+                target.TakeDamage(damage);
+            }
+            else
+            {
+                var parentTarget = other.GetComponentInParent<IDamageable>();
+                if (parentTarget != null) parentTarget.TakeDamage(damage);
+            }
 
             if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(impactVFXPoolKey))
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Starfox.Player;
 using Starfox.Level;
+using Starfox.Enemies;
 
 namespace Starfox.Core
 {
@@ -156,6 +157,16 @@ namespace Starfox.Core
                 if (activeBombs[i].gameObject.activeSelf)
                 {
                     activeBombs[i].gameObject.SetActive(false);
+                }
+            }
+
+            // Neteja de làsers enemics
+            EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>();
+            for (int i = 0; i < activeEnemyLasers.Length; i++)
+            {
+                if (activeEnemyLasers[i].gameObject.activeSelf)
+                {
+                    activeEnemyLasers[i].gameObject.SetActive(false);
                 }
             }
         }

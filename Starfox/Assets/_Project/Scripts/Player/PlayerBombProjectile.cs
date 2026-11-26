@@ -1,5 +1,6 @@
 using UnityEngine;
 using Starfox.Core;
+using Starfox.Enemies;
 
 namespace Starfox.Player
 {
@@ -81,7 +82,16 @@ namespace Starfox.Player
             Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
             foreach (var hit in hits)
             {
-                // if (hit.TryGetComponent<IDamageable>(out var target)) target.TakeDamage(baseDamage);
+                if (hit.CompareTag("Player") || hit.transform.IsChildOf(transform)) continue;
+                if (hit.TryGetComponent<IDamageable>(out var target))
+                {
+                    target.TakeDamage(baseDamage);
+                }
+                else
+                {
+                    var parentTarget = hit.GetComponentInParent<IDamageable>();
+                    if (parentTarget != null) parentTarget.TakeDamage(baseDamage);
+                }
             }
 
             // Invocar VFX d'explosió del pool
