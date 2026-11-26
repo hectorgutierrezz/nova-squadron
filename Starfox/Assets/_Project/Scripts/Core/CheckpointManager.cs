@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Starfox.Player;
+using Starfox.Level;
+
+namespace Starfox.Core
+{
+    /// <summary>
+    /// Gestiona els punts de control (Checkpoints) del nivell, el teletransport del raïl i de la nau,
+    /// la neteja de projectils en reaparèixer i la coordinació amb les tecles de debug 0-3.
+    /// </summary>
+    [DefaultExecutionOrder(-25)]
+    public class CheckpointManager : MonoBehaviour
+    {
+        public static CheckpointManager Instance { get; private set; }
+
+        [System.Serializable]
+        public struct CheckpointPoint
+        {
+            public int index;
+            public string description;
+            public float railZPosition;
+        }
+
+        [Header("Punts de Control (0: Inici, 1: CP1, 2: CP2, 3: Boss)")]
+        [SerializeField] private List<CheckpointPoint> checkpoints = new List<CheckpointPoint>
+        {
+            new CheckpointPoint { index = 0, description = "Inici del Nivell", railZPosition = 0f },
+            new CheckpointPoint { index = 1, description = "Checkpoint 1", railZPosition = 750f },
+            new CheckpointPoint { index = 2, description = "Checkpoint 2", railZPosition = 1500f },
+            new CheckpointPoint { index = 3, description = "Boss Final", railZPosition = 2200f }
+        };
+
+        [Header("Referències d'Escena")]
+        [SerializeField] private RailMover railMover;
+        [SerializeField] private PlayerShipController playerShip;
+        [SerializeField] private RailCameraFollower cameraFollower;
+        [SerializeField] private PlayerHealthShield playerHealth;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+
+            FindSceneReferences();
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.OnCheckpointReached += HandleCheckpointReached;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCheckpointReached -= HandleCheckpointReached;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void FindSceneReferences()
+        {
+            if (railMover == null) railMover = FindAnyObjectByType<RailMover>();
+            if (playerShip == null) playerShip = FindAnyObjectByType<PlayerShipController>();
+            if (cameraFollower == null) cameraFollower = FindAnyObjectByType<RailCameraFollower>();
+            if (playerHealth == null) playerHealth = FindAnyObjectByType<PlayerHealthShield>();
+        }
+
+        private void HandleCheckpointReached(int index)
+        {
+            // Si el jugador estava mort i el GameManager demana reaparició a l'últim checkpoint
+            if (playerHealth != null && playerHealth.IsDead)
+            {
+                TeleportToCheckpoint(index, resetShipPosition: true);
+            }
+        }
+
+        /// <summary>
+        /// Obté la posició en Z associada a un índex de checkpoint.
+        /// </summary>
+        public float GetCheckpointZ(int index)
+        {
+            for (int i = 0; i < checkpoints.Count; i++)
+            {
+                if (checkpoints[i].index == index)
+                {
+                    return checkpoints[i].railZPosition;
+                }
+            }
+            return 0f;
+        }
+
+        /// <summary>
+        /// Teletransporta el raïl i la nau a la posició Z exacta d'un checkpoint,
+        /// netejant projectils actius i restablint la càmera.
+        /// </summary>
+        public void TeleportToCheckpoint(int index, bool resetShipPosition = true)
+        {
+            FindSceneReferences();
+
+            float targetZ = GetCheckpointZ(index);
+
+            // 1. Reposicionar el Raïl
+            if (railMover != null)
+            {
+                railMover.TeleportToZ(targetZ);
+                railMover.SetPause(false);
+            }
+
+            // 2. Reposicionar la nau a coordenades locals (0, 0, 0)
+            if (playerShip != null && resetShipPosition)
+            {
+                playerShip.ResetShipState(Vector3.zero);
+            }
+
+            // 3. Sincronitzar la càmera de raïl immediatament
+            if (cameraFollower != null)
+            {
+                cameraFollower.SnapToTarget();
+            }
+
+            // 4. Netejar projectils residuals actius del pool
+            CleanActiveProjectiles();
+
+            // 5. Restablir els triggers de checkpoint posteriors
+            ResetSubsequentTriggers(targetZ);
+
+            // 6. Notificar la reaparició / canvi d'estat
+            Vector3 worldPos = new Vector3(0f, 0f, targetZ);
+            GameEvents.TriggerPlayerRespawned(worldPos);
+        }
+
+        private void CleanActiveProjectiles()
+        {
+            // Neteja de làsers del jugador
+            PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>();
+            for (int i = 0; i < activeLasers.Length; i++)
+            {
+                if (activeLasers[i].gameObject.activeSelf)
+                {
+                    activeLasers[i].gameObject.SetActive(false);
+                }
+            }
+
+            // Neteja de bombes del jugador
+            PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>();
+            for (int i = 0; i < activeBombs.Length; i++)
+            {
+                if (activeBombs[i].gameObject.activeSelf)
+                {
+                    activeBombs[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void ResetSubsequentTriggers(float currentZ)
+        {
+            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>();
+            for (int i = 0; i < triggers.Length; i++)
+            {
+                if (triggers[i].transform.position.z >= currentZ - 5f)
+                {
+                    triggers[i].ResetTrigger();
+                }
+            }
+        }
+    }
+}
