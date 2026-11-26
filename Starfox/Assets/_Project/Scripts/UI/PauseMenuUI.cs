@@ -27,7 +27,6 @@ namespace Starfox.UI
         private void Awake()
         {
             SetupButtons();
-            SetupSliders();
         }
 
         private void OnEnable()
@@ -42,6 +41,9 @@ namespace Starfox.UI
 
         private void Start()
         {
+            // Inicialitza sliders a Start() per garantir que AudioManager.Awake() ja s'ha executat
+            SetupSliders();
+
             if (pausePanel != null)
             {
                 pausePanel.SetActive(false);
@@ -97,6 +99,12 @@ namespace Starfox.UI
 
             if (isPaused)
             {
+                if (AudioManager.Instance != null)
+                {
+                    if (masterSlider != null) masterSlider.SetValueWithoutNotify(AudioManager.Instance.MasterVolume);
+                    if (musicSlider != null) musicSlider.SetValueWithoutNotify(AudioManager.Instance.MusicVolume);
+                    if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(AudioManager.Instance.SFXVolume);
+                }
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }

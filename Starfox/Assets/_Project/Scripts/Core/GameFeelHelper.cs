@@ -28,6 +28,26 @@ namespace Starfox.Core
             DontDestroyOnLoad(gameObject);
         }
 
+        private void OnEnable()
+        {
+            GameEvents.OnGameStateChanged += HandleGameStateChanged;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnGameStateChanged -= HandleGameStateChanged;
+        }
+
+        private void HandleGameStateChanged(GameState state)
+        {
+            if (state != GameState.Playing && hitStopCoroutine != null)
+            {
+                StopCoroutine(hitStopCoroutine);
+                hitStopCoroutine = null;
+                isHitStopActive = false;
+            }
+        }
+
         private void OnDestroy()
         {
             if (Instance == this)

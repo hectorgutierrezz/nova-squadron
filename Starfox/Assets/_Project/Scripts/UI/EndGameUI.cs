@@ -28,6 +28,8 @@ namespace Starfox.UI
         [Header("Efecte d'Entrada")]
         [SerializeField] private float appearDelay = 1.0f;
 
+        private Coroutine showPanelCoroutine;
+
         private void Awake()
         {
             SetupButtons();
@@ -76,15 +78,21 @@ namespace Starfox.UI
 
         private void HandleGameStateChanged(GameState newState)
         {
+            if (showPanelCoroutine != null)
+            {
+                StopCoroutine(showPanelCoroutine);
+                showPanelCoroutine = null;
+            }
+
             if (newState == GameState.Victory)
             {
                 if (victoryTitleText != null) victoryTitleText.text = "MISSIÓ COMPLETADA!";
-                StartCoroutine(ShowPanelWithDelay(victoryPanel));
+                showPanelCoroutine = StartCoroutine(ShowPanelWithDelay(victoryPanel));
             }
             else if (newState == GameState.GameOver)
             {
                 if (gameOverTitleText != null) gameOverTitleText.text = "MISSIÓ FALLIDA";
-                StartCoroutine(ShowPanelWithDelay(gameOverPanel));
+                showPanelCoroutine = StartCoroutine(ShowPanelWithDelay(gameOverPanel));
             }
             else
             {
@@ -94,7 +102,7 @@ namespace Starfox.UI
 
         private IEnumerator ShowPanelWithDelay(GameObject panel)
         {
-            yield return new WaitForSeconds(appearDelay);
+            yield return new WaitForSecondsRealtime(appearDelay);
 
             HideAllPanels();
             if (panel != null)
@@ -105,6 +113,7 @@ namespace Starfox.UI
             // Allibera el cursor per interactuar amb els botons
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            showPanelCoroutine = null;
         }
 
         public void OnRetryClicked()

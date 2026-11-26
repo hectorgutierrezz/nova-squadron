@@ -39,11 +39,13 @@ namespace Starfox.UI
             }
 
             SetupButtonListeners();
-            SetupOptionsSliders();
         }
 
         private void Start()
         {
+            // Inicialitza sliders a Start() per garantir que AudioManager.Awake() ja s'ha executat
+            SetupOptionsSliders();
+
             // Assegura cursor desbloquejat i visible al menú
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

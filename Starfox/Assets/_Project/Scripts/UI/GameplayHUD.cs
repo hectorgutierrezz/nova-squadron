@@ -49,6 +49,7 @@ namespace Starfox.UI
         private bool isBossActive = false;
         private Coroutine checkpointCoroutine;
         private Coroutine damageFlashCoroutine;
+        private Coroutine hideBossBarCoroutine;
 
         private void Awake()
         {
@@ -220,6 +221,12 @@ namespace Starfox.UI
         #region Barra de Boss
         private void ShowBossBar(string bossName, float maxHealth)
         {
+            if (hideBossBarCoroutine != null)
+            {
+                StopCoroutine(hideBossBarCoroutine);
+                hideBossBarCoroutine = null;
+            }
+
             isBossActive = true;
             targetBossHealthRatio = 1f;
             currentBossHealthRatio = 1f;
@@ -231,7 +238,7 @@ namespace Starfox.UI
 
             if (bossNameText != null)
             {
-                bossNameText.text = bossName.ToUpper();
+                bossNameText.text = string.IsNullOrEmpty(bossName) ? "BOSS" : bossName.ToUpper();
             }
 
             if (bossHealthSlider != null)
@@ -266,7 +273,11 @@ namespace Starfox.UI
         private void HideBossBar()
         {
             isBossActive = false;
-            StartCoroutine(FadeOutBossBarRoutine());
+            if (hideBossBarCoroutine != null)
+            {
+                StopCoroutine(hideBossBarCoroutine);
+            }
+            hideBossBarCoroutine = StartCoroutine(FadeOutBossBarRoutine());
         }
 
         private IEnumerator FadeOutBossBarRoutine()
@@ -276,6 +287,7 @@ namespace Starfox.UI
             {
                 bossContainer.SetActive(false);
             }
+            hideBossBarCoroutine = null;
         }
         #endregion
 
@@ -309,6 +321,21 @@ namespace Starfox.UI
 
         private void ShowCheckpointNotification(int index)
         {
+            // Si el jugador retrocedeix / reapareix abans de l'arena (tecles 0-2 o respawn CP2), amagar la barra del Boss
+            if (index < 3 && isBossActive)
+            {
+                isBossActive = false;
+                if (hideBossBarCoroutine != null)
+                {
+                    StopCoroutine(hideBossBarCoroutine);
+                    hideBossBarCoroutine = null;
+                }
+                if (bossContainer != null)
+                {
+                    bossContainer.SetActive(false);
+                }
+            }
+
             if (index == 0 || checkpointBannerGroup == null) return;
 
             if (checkpointCoroutine != null)

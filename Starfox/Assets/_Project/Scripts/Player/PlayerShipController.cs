@@ -49,6 +49,9 @@ namespace Starfox.Player
         private Quaternion smoothedVisualRotation = Quaternion.identity;
         private float currentRecoilOffset = 0f;
         private float currentWingFlex = 0f;
+        private Vector3 visualsInitialLocalPos = Vector3.zero;
+        private Quaternion leftWingInitialRot = Quaternion.identity;
+        private Quaternion rightWingInitialRot = Quaternion.identity;
 
         public Vector3 CurrentAimPoint => currentAimPoint;
         public float AimPlaneDistance => aimPlaneDistance;
@@ -65,6 +68,15 @@ namespace Starfox.Player
 
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
             smoothedVisualRotation = visuals.localRotation;
+            if (visuals != transform)
+            {
+                visualsInitialLocalPos = visuals.localPosition;
+            }
+            if (hierarchy != null)
+            {
+                if (hierarchy.LeftWing != null) leftWingInitialRot = hierarchy.LeftWing.localRotation;
+                if (hierarchy.RightWing != null) rightWingInitialRot = hierarchy.RightWing.localRotation;
+            }
         }
 
         private void Update()
@@ -96,12 +108,15 @@ namespace Starfox.Player
 
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
             visuals.localRotation = Quaternion.identity;
-            visuals.localPosition = Vector3.zero;
+            if (visuals != transform)
+            {
+                visuals.localPosition = visualsInitialLocalPos;
+            }
 
             if (hierarchy != null)
             {
-                if (hierarchy.LeftWing != null) hierarchy.LeftWing.localRotation = Quaternion.identity;
-                if (hierarchy.RightWing != null) hierarchy.RightWing.localRotation = Quaternion.identity;
+                if (hierarchy.LeftWing != null) hierarchy.LeftWing.localRotation = leftWingInitialRot;
+                if (hierarchy.RightWing != null) hierarchy.RightWing.localRotation = rightWingInitialRot;
             }
         }
 
@@ -203,9 +218,12 @@ namespace Starfox.Player
 
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
 
-            // 1. Aplicació del Recoil físic suau (desplaçament local en -Z)
+            // 1. Aplicació del Recoil físic suau (només si hi ha contenidor visual fill per no sobreescriure la nau)
             currentRecoilOffset = Mathf.MoveTowards(currentRecoilOffset, 0f, recoilRecoverySpeed * Time.deltaTime);
-            visuals.localPosition = new Vector3(0f, 0f, -currentRecoilOffset);
+            if (visuals != transform)
+            {
+                visuals.localPosition = visualsInitialLocalPos + new Vector3(0f, 0f, -currentRecoilOffset);
+            }
 
             // 2. Rotació base (Pitch / Yaw / Roll) i Barrel Roll
             if (barrelRoll != null && barrelRoll.IsRolling)
@@ -218,7 +236,7 @@ namespace Starfox.Player
                 visuals.localRotation = smoothedVisualRotation;
             }
 
-            // 3. Illusion of Life: Acció Secundària a les ales (Wing Flex / Flaps)
+            // 3. Illusion of Life: Acció Secundària a les ales (Wing Flex / Flaps) respectant la rotació inicial
             if (hierarchy != null)
             {
                 float targetFlex = inputX * maxWingFlexAngle;
@@ -226,11 +244,11 @@ namespace Starfox.Player
 
                 if (hierarchy.LeftWing != null)
                 {
-                    hierarchy.LeftWing.localRotation = Quaternion.Euler(-currentWingFlex, 0f, 0f);
+                    hierarchy.LeftWing.localRotation = leftWingInitialRot * Quaternion.Euler(-currentWingFlex, 0f, 0f);
                 }
                 if (hierarchy.RightWing != null)
                 {
-                    hierarchy.RightWing.localRotation = Quaternion.Euler(currentWingFlex, 0f, 0f);
+                    hierarchy.RightWing.localRotation = rightWingInitialRot * Quaternion.Euler(currentWingFlex, 0f, 0f);
                 }
             }
         }
