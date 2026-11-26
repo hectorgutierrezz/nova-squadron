@@ -106,6 +106,19 @@ namespace Starfox.Core
             {
                 StopRespawnRoutine();
             }
+            GameEvents.TriggerGameStateChanged(newState);
+        }
+
+        private void Update()
+        {
+            // Tecla ESC per pausar o reprendre durant la partida
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (CurrentState == GameState.Playing || CurrentState == GameState.Paused)
+                {
+                    TogglePause();
+                }
+            }
         }
 
         public void CancelPendingRespawn() => StopRespawnRoutine();

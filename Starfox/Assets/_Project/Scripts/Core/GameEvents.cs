@@ -8,6 +8,9 @@ namespace Starfox.Core
     /// </summary>
     public static class GameEvents
     {
+        // Estat global del joc
+        public static event Action<GameState> OnGameStateChanged;
+
         // Estat del jugador i recursos
         public static event Action<float, float> OnShieldChanged; // actual, màxim
         public static event Action<int> OnLivesChanged;           // vides restants
@@ -26,6 +29,7 @@ namespace Starfox.Core
         public static event Action OnBossDefeated;
 
         // Mètodes disparadors d'esdeveniments
+        public static void TriggerGameStateChanged(GameState state) => OnGameStateChanged?.Invoke(state);
         public static void TriggerShieldChanged(float current, float max) => OnShieldChanged?.Invoke(current, max);
         public static void TriggerLivesChanged(int lives) => OnLivesChanged?.Invoke(lives);
         public static void TriggerBombsChanged(int bombs) => OnBombsChanged?.Invoke(bombs);
@@ -46,6 +50,7 @@ namespace Starfox.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearAllListeners()
         {
+            OnGameStateChanged = null;
             OnShieldChanged = null;
             OnLivesChanged = null;
             OnBombsChanged = null;
