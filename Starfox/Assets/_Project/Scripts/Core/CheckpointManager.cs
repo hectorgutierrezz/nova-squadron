@@ -27,10 +27,10 @@ namespace Starfox.Core
         [Header("Punts de Control (0: Inici, 1: CP1, 2: CP2, 3: Boss)")]
         [SerializeField] private List<CheckpointPoint> checkpoints = new List<CheckpointPoint>
         {
-            new CheckpointPoint { index = 0, description = "Inici del Nivell", railZPosition = 0f },
-            new CheckpointPoint { index = 1, description = "Checkpoint 1", railZPosition = 750f },
-            new CheckpointPoint { index = 2, description = "Checkpoint 2", railZPosition = 1500f },
-            new CheckpointPoint { index = 3, description = "Boss Final", railZPosition = 2200f }
+            new CheckpointPoint { index = 0, description = "Inici del Nivell (0:00)", railZPosition = 0f },
+            new CheckpointPoint { index = 1, description = "Checkpoint 1 - Canyó (1:35)", railZPosition = 2375f },
+            new CheckpointPoint { index = 2, description = "Checkpoint 2 - Base Militar (3:10)", railZPosition = 4750f },
+            new CheckpointPoint { index = 3, description = "Boss Final - Nau Nodrissa (4:15)", railZPosition = 6375f }
         };
 
         [Header("Referències d'Escena")]

@@ -21,6 +21,8 @@ namespace Starfox.Core
 
         // Progrés i checkpoints
         public static event Action<int> OnCheckpointReached;      // índex (0: inici, 1: cp1, 2: cp2, 3: boss)
+        public static event Action<string, float> OnBossSpawned;  // nom del boss, màxima vida
+        public static event Action<float, float> OnBossHealthChanged; // vida actual, vida màxima
         public static event Action OnBossDefeated;
 
         // Mètodes disparadors d'esdeveniments
@@ -34,6 +36,8 @@ namespace Starfox.Core
         public static void TriggerPlayerRespawned(Vector3 position) => OnPlayerRespawned?.Invoke(position);
 
         public static void TriggerCheckpointReached(int index) => OnCheckpointReached?.Invoke(index);
+        public static void TriggerBossSpawned(string name, float maxHealth) => OnBossSpawned?.Invoke(name, maxHealth);
+        public static void TriggerBossHealthChanged(float current, float max) => OnBossHealthChanged?.Invoke(current, max);
         public static void TriggerBossDefeated() => OnBossDefeated?.Invoke();
 
         /// <summary>
@@ -52,6 +56,8 @@ namespace Starfox.Core
             OnPlayerRespawned = null;
 
             OnCheckpointReached = null;
+            OnBossSpawned = null;
+            OnBossHealthChanged = null;
             OnBossDefeated = null;
         }
     }
