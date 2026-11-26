@@ -55,6 +55,11 @@ namespace Starfox.Enemies
         [SerializeField] private float missileInterval = 5.0f;
         [SerializeField] private float sweepBeamInterval = 7.5f;
 
+        // Valors originals de cadència per restaurar-los exactament en ResetBoss()
+        private float originalLaserBurstInterval;
+        private float originalMissileInterval;
+        private float originalSweepBeamInterval;
+
         [Header("Feedback de Fase Crítica (<30%)")]
         [SerializeField] private Light[] emergencyAlarmLights;
         [SerializeField] private AudioClip alarmKlaxonSFX;
@@ -86,6 +91,11 @@ namespace Starfox.Enemies
         {
             initialLocalPosition = transform.position;
             currentHealth = maxHealth;
+
+            // Guardar valors originals de cadència per restaurar-los exactament en ResetBoss()
+            originalLaserBurstInterval = laserBurstInterval;
+            originalMissileInterval = missileInterval;
+            originalSweepBeamInterval = sweepBeamInterval;
 
             audioSource = GetComponent<AudioSource>();
             if (audioSource == null)
@@ -204,14 +214,7 @@ namespace Starfox.Enemies
                 Vector3 shootDir = (targetPos - fp.position).normalized;
 
                 var projectile = ObjectPool.Instance?.Spawn("EnemyLaser", fp.position, Quaternion.LookRotation(shootDir));
-                if (projectile != null)
-                {
-                    var projScript = projectile.GetComponent<EnemyLaserProjectile>();
-                    if (projScript != null)
-                    {
-                        projScript.Launch(shootDir);
-                    }
-                }
+                // EnemyLaserProjectile es desplaça sol per transform.forward — no cal Launch()
             }
         }
 
@@ -407,9 +410,12 @@ namespace Starfox.Enemies
             currentPhase = BossPhase.Dormant;
             currentHealth = maxHealth;
             isEnraged = false;
-            laserBurstInterval = 2.2f;
-            missileInterval = 5.0f;
-            sweepBeamInterval = 7.5f;
+            // Restaurar exactament els valors de l'inspector (no hardcoded)
+            laserBurstInterval = originalLaserBurstInterval;
+            missileInterval = originalMissileInterval;
+            sweepBeamInterval = originalSweepBeamInterval;
+            // Salvaguarda: assegurar que el timeScale no queda bloquejat si la seqüència de mort va ser interrompuda
+            Time.timeScale = 1f;
 
             transform.position = initialLocalPosition;
             transform.localScale = Vector3.one;

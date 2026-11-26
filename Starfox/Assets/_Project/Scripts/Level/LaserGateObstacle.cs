@@ -59,7 +59,7 @@ namespace Starfox.Level
 
                 // 2. Estat Inactiu: pas lliure
                 SetBeamState(false);
-                yield return new WaitForSeconds(inactiveDuration - warningDuration);
+                yield return new WaitForSeconds(Mathf.Max(0f, inactiveDuration - warningDuration));
 
                 // 3. Telegrafia d'avís abans de reactivar (parpelleig / partícules)
                 if (warningParticles != null) warningParticles.Play();

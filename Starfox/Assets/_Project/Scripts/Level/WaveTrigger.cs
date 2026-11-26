@@ -165,13 +165,9 @@ namespace Starfox.Level
             {
                 preplacedWaveRoot.SetActive(false);
 
-                // Restablir enemics interns si tenen IDamageable o EnemyBase
-                var enemies = preplacedWaveRoot.GetComponentsInChildren<EnemyBase>(true);
-                for (int i = 0; i < enemies.Length; i++)
-                {
-                    enemies[i].gameObject.SetActive(true);
-                }
-
+                // Restablir obstacles destruïbles (edificis). Els enemics es restabliran
+                // automàticament en estat actiu quan preplacedWaveRoot.SetActive(true) s'executi
+                // a ActivateWave(). Activar fills individuals amb el pare inactiu no té efecte visible.
                 var obstacles = preplacedWaveRoot.GetComponentsInChildren<BuildingObstacle>(true);
                 for (int i = 0; i < obstacles.Length; i++)
                 {

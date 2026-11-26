@@ -166,6 +166,12 @@ namespace Starfox.Player
         }
 
         /// <summary>
+        /// Wrapper de conveniència per aplicar dany sòlid (xoc físic) sense passar el paràmetre booleà.
+        /// Cridat per BuildingObstacle, BossMissile i BossLaserBeam.
+        /// </summary>
+        public void TakeSolidCollisionDamage(float damage) => TakeDamage(damage, isSolidCollision: true);
+
+        /// <summary>
         /// Restaura punts d'escut (p. ex. en recollir un Supply Ring).
         /// </summary>
         public void HealShield(float amount)

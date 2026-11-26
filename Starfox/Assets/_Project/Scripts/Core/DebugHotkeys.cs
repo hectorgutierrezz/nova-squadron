@@ -75,9 +75,10 @@ namespace Starfox.Core
                 playerHealth.HealShield(playerHealth.MaxShield);
             }
 
-            // Executar el salt al checkpoint
-            CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
+            // Executar el salt al checkpoint: primer notificar el checkpoint (GameManager actualitza CurrentCheckpointIndex),
+            // després teleportar (CheckpointManager usa ja l'índex actualitzat).
             GameEvents.TriggerCheckpointReached(checkpointIndex);
+            CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
 
             Debug.Log($"[DebugHotkeys] Salt executat a: {checkpointName} (Index {checkpointIndex})");
         }
