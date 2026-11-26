@@ -26,6 +26,11 @@ namespace Starfox.Level
 
         private float currentHealth;
         private bool isDestroyed = false;
+        private Collider col;
+        private Vector3 initialPosition;
+        private Quaternion initialRotation;
+        private Vector3 initialScale = Vector3.one;
+        private bool hasCachedInitialTransform = false;
 
         public float CurrentHealth => currentHealth;
         public float MaxHealth => maxHealth;
@@ -34,8 +39,34 @@ namespace Starfox.Level
         protected override void Awake()
         {
             base.Awake();
+            CacheInitialTransformIfNeeded();
+            col = GetComponent<Collider>();
             currentHealth = maxHealth;
-            tumbleAxis = tumbleAxis.normalized;
+            tumbleAxis = tumbleAxis.sqrMagnitude > 0.001f ? tumbleAxis.normalized : Vector3.up;
+        }
+
+        private void CacheInitialTransformIfNeeded()
+        {
+            if (hasCachedInitialTransform) return;
+            hasCachedInitialTransform = true;
+            initialPosition = transform.position;
+            initialRotation = transform.rotation;
+            initialScale = transform.localScale;
+        }
+
+        public void ResetObstacle()
+        {
+            CacheInitialTransformIfNeeded();
+            StopAllCoroutines();
+            isDestroyed = false;
+            currentHealth = maxHealth;
+            transform.SetPositionAndRotation(initialPosition, initialRotation);
+            transform.localScale = initialScale;
+
+            if (col == null) col = GetComponent<Collider>();
+            if (col != null) col.enabled = true;
+
+            gameObject.SetActive(true);
         }
 
         private void Update()
@@ -68,6 +99,7 @@ namespace Starfox.Level
         {
             if (isDestroyed) return;
             isDestroyed = true;
+            if (col != null) col.enabled = false;
 
             // Efectes de destrucció (roques / pols / explosió)
             if (destructionVFX != null)

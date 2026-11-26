@@ -64,9 +64,21 @@ namespace Starfox.Player
         {
             if (hasImpacted) return;
 
-            // Ignorar la nau del jugador i els propis projectils
+            // Ignorar la nau del jugador, els propis projectils i triggers invisibles de nivell/pickups/projectils enemics
             if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
             if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
+            if (other.GetComponent<EnemyLaserProjectile>() != null) return;
+            if (other.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
+                other.GetComponent<Starfox.Level.WaveTrigger>() != null ||
+                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return;
+            if (other.isTrigger &&
+                other.GetComponentInParent<IDamageable>() == null &&
+                !other.CompareTag("Obstacle") &&
+                !other.CompareTag("Building") &&
+                !other.CompareTag("Environment"))
+            {
+                return;
+            }
 
             hasImpacted = true;
 
@@ -86,6 +98,12 @@ namespace Starfox.Player
                 ObjectPool.Instance.Spawn(impactVFXPoolKey, transform.position, Quaternion.LookRotation(-transform.forward));
             }
 
+            ReturnToPool();
+        }
+
+        public void ForceReturnToPool()
+        {
+            hasImpacted = true;
             ReturnToPool();
         }
 

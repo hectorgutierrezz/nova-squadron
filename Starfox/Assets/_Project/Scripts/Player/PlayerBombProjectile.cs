@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Starfox.Core;
 using Starfox.Enemies;
@@ -66,9 +67,21 @@ namespace Starfox.Player
         {
             if (hasDetonated) return;
 
-            // Ignorar la nau del jugador i els propis projectils
+            // Ignorar la nau del jugador, els propis projectils i triggers invisibles de nivell/pickups/làsers enemics
             if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
             if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
+            if (other.GetComponent<EnemyLaserProjectile>() != null) return;
+            if (other.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
+                other.GetComponent<Starfox.Level.WaveTrigger>() != null ||
+                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return;
+            if (other.isTrigger &&
+                other.GetComponentInParent<IDamageable>() == null &&
+                !other.CompareTag("Obstacle") &&
+                !other.CompareTag("Building") &&
+                !other.CompareTag("Environment"))
+            {
+                return;
+            }
 
             Detonate();
         }
@@ -78,19 +91,19 @@ namespace Starfox.Player
             if (hasDetonated) return;
             hasDetonated = true;
 
-            // Dany en àrea amb OverlapSphere
+            // Dany en àrea amb OverlapSphere evitant aplicar doble dany al mateix objectiu amb múltiples colliders
             Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
+            HashSet<IDamageable> damagedTargets = new HashSet<IDamageable>();
             foreach (var hit in hits)
             {
                 if (hit.CompareTag("Player") || hit.transform.IsChildOf(transform)) continue;
-                if (hit.TryGetComponent<IDamageable>(out var target))
+                IDamageable target = hit.TryGetComponent<IDamageable>(out var directTarget)
+                    ? directTarget
+                    : hit.GetComponentInParent<IDamageable>();
+
+                if (target != null && damagedTargets.Add(target))
                 {
                     target.TakeDamage(baseDamage);
-                }
-                else
-                {
-                    var parentTarget = hit.GetComponentInParent<IDamageable>();
-                    if (parentTarget != null) parentTarget.TakeDamage(baseDamage);
                 }
             }
 
@@ -105,6 +118,14 @@ namespace Starfox.Player
                 AudioSource.PlayClipAtPoint(explosionSFX, transform.position);
             }
 
+            CameraShake.TriggerShake(0.35f, 0.45f);
+
+            ReturnToPool();
+        }
+
+        public void ForceReturnToPool()
+        {
+            hasDetonated = true;
             ReturnToPool();
         }
 

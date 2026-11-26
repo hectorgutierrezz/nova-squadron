@@ -75,6 +75,7 @@ namespace Starfox.Enemies
         private BossPhase currentPhase = BossPhase.Dormant;
         private Transform playerShip;
         private Vector3 initialLocalPosition;
+        private Vector3 initialScale = Vector3.one;
         private AudioSource audioSource;
 
         private float laserTimer = 0f;
@@ -90,6 +91,7 @@ namespace Starfox.Enemies
         private void Awake()
         {
             initialLocalPosition = transform.position;
+            initialScale = transform.localScale;
             currentHealth = maxHealth;
 
             // Guardar valors originals de cadència per restaurar-los exactament en ResetBoss()
@@ -108,6 +110,8 @@ namespace Starfox.Enemies
             if (coreShieldVisual != null) coreShieldVisual.SetActive(true);
             if (criticalSmokeVFX != null) criticalSmokeVFX.Stop();
 
+            // En estat Dormant, els punts dèbils encara no reben dany abans d'entrar a l'arena
+            SetWeakpointsDormant();
             SetEmergencyLights(false);
         }
 
@@ -116,17 +120,41 @@ namespace Starfox.Enemies
             var player = FindAnyObjectByType<PlayerShipController>();
             if (player != null) playerShip = player.transform;
 
-            // Subscripció als punts dèbils
-            if (leftWingWeakpoint != null) leftWingWeakpoint.OnWeakpointDestroyed += HandleSubsystemDestroyed;
-            if (rightWingWeakpoint != null) rightWingWeakpoint.OnWeakpointDestroyed += HandleSubsystemDestroyed;
-            if (coreWeakpoint != null) coreWeakpoint.OnWeakpointDestroyed += HandleCoreDestroyed;
+            // Subscripció als punts dèbils (dany en temps real i destrucció)
+            if (leftWingWeakpoint != null)
+            {
+                leftWingWeakpoint.OnWeakpointDamaged += HandleWeakpointDamaged;
+                leftWingWeakpoint.OnWeakpointDestroyed += HandleSubsystemDestroyed;
+            }
+            if (rightWingWeakpoint != null)
+            {
+                rightWingWeakpoint.OnWeakpointDamaged += HandleWeakpointDamaged;
+                rightWingWeakpoint.OnWeakpointDestroyed += HandleSubsystemDestroyed;
+            }
+            if (coreWeakpoint != null)
+            {
+                coreWeakpoint.OnWeakpointDamaged += HandleWeakpointDamaged;
+                coreWeakpoint.OnWeakpointDestroyed += HandleCoreDestroyed;
+            }
         }
 
         private void OnDestroy()
         {
-            if (leftWingWeakpoint != null) leftWingWeakpoint.OnWeakpointDestroyed -= HandleSubsystemDestroyed;
-            if (rightWingWeakpoint != null) rightWingWeakpoint.OnWeakpointDestroyed -= HandleSubsystemDestroyed;
-            if (coreWeakpoint != null) coreWeakpoint.OnWeakpointDestroyed -= HandleCoreDestroyed;
+            if (leftWingWeakpoint != null)
+            {
+                leftWingWeakpoint.OnWeakpointDamaged -= HandleWeakpointDamaged;
+                leftWingWeakpoint.OnWeakpointDestroyed -= HandleSubsystemDestroyed;
+            }
+            if (rightWingWeakpoint != null)
+            {
+                rightWingWeakpoint.OnWeakpointDamaged -= HandleWeakpointDamaged;
+                rightWingWeakpoint.OnWeakpointDestroyed -= HandleSubsystemDestroyed;
+            }
+            if (coreWeakpoint != null)
+            {
+                coreWeakpoint.OnWeakpointDamaged -= HandleWeakpointDamaged;
+                coreWeakpoint.OnWeakpointDestroyed -= HandleCoreDestroyed;
+            }
         }
 
         private void Update()
@@ -211,9 +239,13 @@ namespace Starfox.Enemies
                 if (fp == null) continue;
 
                 Vector3 targetPos = playerShip != null ? playerShip.position : fp.position + fp.forward * 50f;
-                Vector3 shootDir = (targetPos - fp.position).normalized;
+                Vector3 toTarget = targetPos - fp.position;
+                Vector3 shootDir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : fp.forward;
 
-                var projectile = ObjectPool.Instance?.Spawn("EnemyLaser", fp.position, Quaternion.LookRotation(shootDir));
+                if (ObjectPool.Instance != null)
+                {
+                    ObjectPool.Instance.Spawn("EnemyLaser", fp.position, Quaternion.LookRotation(shootDir));
+                }
                 // EnemyLaserProjectile es desplaça sol per transform.forward — no cal Launch()
             }
         }
@@ -242,8 +274,21 @@ namespace Starfox.Enemies
             currentPhase = BossPhase.Phase1_Wings;
             currentHealth = maxHealth;
 
+            // Activar vulnerabilitat de les ales i mantenir el nucli protegit fins abatre-les
+            if (leftWingWeakpoint != null) leftWingWeakpoint.SetVulnerable(true);
+            if (rightWingWeakpoint != null) rightWingWeakpoint.SetVulnerable(true);
+            if (coreWeakpoint != null) coreWeakpoint.SetVulnerable(false);
+
+            RecalculateBossHealth();
             GameEvents.TriggerBossSpawned(bossDisplayName, maxHealth);
             GameEvents.TriggerBossHealthChanged(currentHealth, maxHealth);
+
+            bool leftDown = leftWingWeakpoint == null || leftWingWeakpoint.IsDestroyed;
+            bool rightDown = rightWingWeakpoint == null || rightWingWeakpoint.IsDestroyed;
+            if (leftDown && rightDown)
+            {
+                ExposeCorePhase();
+            }
 
             if (CameraShake.Instance != null)
             {
@@ -251,11 +296,56 @@ namespace Starfox.Enemies
             }
         }
 
+        private void HandleWeakpointDamaged(BossWeakpoint wp, float damage)
+        {
+            if (currentPhase == BossPhase.Dormant || currentPhase == BossPhase.Defeated) return;
+
+            RecalculateBossHealth();
+
+            if (!isEnraged && currentHealth > 0f && currentHealth <= (maxHealth * 0.3f))
+            {
+                EnterEnragedPhase();
+            }
+        }
+
+        private void RecalculateBossHealth()
+        {
+            float totalMax = 0f;
+            float totalCurrent = 0f;
+
+            if (leftWingWeakpoint != null)
+            {
+                totalMax += leftWingWeakpoint.MaxHealth;
+                totalCurrent += leftWingWeakpoint.CurrentHealth;
+            }
+            if (rightWingWeakpoint != null)
+            {
+                totalMax += rightWingWeakpoint.MaxHealth;
+                totalCurrent += rightWingWeakpoint.CurrentHealth;
+            }
+            if (coreWeakpoint != null)
+            {
+                totalMax += coreWeakpoint.MaxHealth;
+                totalCurrent += coreWeakpoint.CurrentHealth;
+            }
+
+            if (totalMax > 0f)
+            {
+                currentHealth = (totalCurrent / totalMax) * maxHealth;
+            }
+            GameEvents.TriggerBossHealthChanged(currentHealth, maxHealth);
+        }
+
+        private void SetWeakpointsDormant()
+        {
+            if (leftWingWeakpoint != null) leftWingWeakpoint.SetVulnerable(false);
+            if (rightWingWeakpoint != null) rightWingWeakpoint.SetVulnerable(false);
+            if (coreWeakpoint != null) coreWeakpoint.SetVulnerable(false);
+        }
+
         private void HandleSubsystemDestroyed(BossWeakpoint wp)
         {
-            // Resta proporcional de vida al Boss
-            currentHealth = Mathf.Max(0f, currentHealth - wp.MaxHealth);
-            GameEvents.TriggerBossHealthChanged(currentHealth, maxHealth);
+            RecalculateBossHealth();
 
             // Comprovar si totes dues ales estan abatudes per exposar el nucli
             bool leftDown = leftWingWeakpoint == null || leftWingWeakpoint.IsDestroyed;
@@ -271,10 +361,14 @@ namespace Starfox.Enemies
         {
             currentPhase = BossPhase.Phase2_CoreExposed;
 
-            // Col·lapse de l'escut central
+            // Col·lapse de l'escut central i exposició del nucli al dany
             if (coreShieldVisual != null)
             {
                 coreShieldVisual.SetActive(false);
+            }
+            if (coreWeakpoint != null)
+            {
+                coreWeakpoint.SetVulnerable(true);
             }
 
             if (CameraShake.Instance != null)
@@ -407,9 +501,15 @@ namespace Starfox.Enemies
         public void ResetBoss()
         {
             StopAllCoroutines();
+            if (sweepLaserBeam != null) sweepLaserBeam.StopBeam();
+
             currentPhase = BossPhase.Dormant;
             currentHealth = maxHealth;
             isEnraged = false;
+            laserTimer = 0f;
+            missileTimer = 0f;
+            beamTimer = 0f;
+
             // Restaurar exactament els valors de l'inspector (no hardcoded)
             laserBurstInterval = originalLaserBurstInterval;
             missileInterval = originalMissileInterval;
@@ -418,7 +518,7 @@ namespace Starfox.Enemies
             Time.timeScale = 1f;
 
             transform.position = initialLocalPosition;
-            transform.localScale = Vector3.one;
+            transform.localScale = initialScale;
             transform.rotation = Quaternion.Euler(0f, 180f, 0f);
 
             if (coreShieldVisual != null) coreShieldVisual.SetActive(true);
@@ -428,6 +528,7 @@ namespace Starfox.Enemies
             if (leftWingWeakpoint != null) leftWingWeakpoint.ResetWeakpoint();
             if (rightWingWeakpoint != null) rightWingWeakpoint.ResetWeakpoint();
             if (coreWeakpoint != null) coreWeakpoint.ResetWeakpoint();
+            SetWeakpointsDormant();
 
             gameObject.SetActive(true);
         }

@@ -61,6 +61,7 @@ namespace Starfox.Core
         private void OnEnable()
         {
             GameEvents.OnPlayerDied += HandlePlayerDied;
+            GameEvents.OnPlayerRespawned += HandlePlayerRespawned;
             GameEvents.OnCheckpointReached += HandleCheckpointReached;
             GameEvents.OnBossDefeated += HandleBossDefeated;
         }
@@ -68,6 +69,7 @@ namespace Starfox.Core
         private void OnDisable()
         {
             GameEvents.OnPlayerDied -= HandlePlayerDied;
+            GameEvents.OnPlayerRespawned -= HandlePlayerRespawned;
             GameEvents.OnCheckpointReached -= HandleCheckpointReached;
             GameEvents.OnBossDefeated -= HandleBossDefeated;
         }
@@ -100,7 +102,13 @@ namespace Starfox.Core
         {
             CurrentState = newState;
             Time.timeScale = (newState == GameState.Paused) ? 0f : 1f;
+            if (newState == GameState.GameOver || newState == GameState.Victory || newState == GameState.MainMenu)
+            {
+                StopRespawnRoutine();
+            }
         }
+
+        public void CancelPendingRespawn() => StopRespawnRoutine();
 
         public void TogglePause()
         {
@@ -149,6 +157,11 @@ namespace Starfox.Core
             respawnCoroutine = null;
             // El RailMover / CheckpointManager s'encarregarà de reubicar la nau
             GameEvents.TriggerCheckpointReached(CurrentCheckpointIndex);
+        }
+
+        private void HandlePlayerRespawned(Vector3 respawnPos)
+        {
+            StopRespawnRoutine();
         }
 
         private void HandleCheckpointReached(int index)

@@ -24,18 +24,55 @@ namespace Starfox.Level
         private Collider triggerCollider;
         private bool isCollected = false;
         private Vector3 startPos;
+        private Vector3 initialPosition;
+        private Quaternion initialRotation;
+        private Vector3 initialScale = Vector3.one;
+        private bool hasCachedInitialTransform = false;
         private float seed;
+
+        /// <summary>
+        /// Cert si aquest objecte ha estat dropejat dinàmicament per un enemic (per netejar-lo en fer respawn).
+        /// </summary>
+        public bool IsRuntimeDrop { get; set; }
 
         protected virtual void Awake()
         {
+            CacheInitialTransformIfNeeded();
             triggerCollider = GetComponent<Collider>();
             if (triggerCollider != null) triggerCollider.isTrigger = true;
             seed = Random.Range(0f, 10f);
         }
 
+        private void CacheInitialTransformIfNeeded()
+        {
+            if (hasCachedInitialTransform) return;
+            hasCachedInitialTransform = true;
+            initialPosition = transform.position;
+            initialRotation = transform.rotation;
+            initialScale = transform.localScale;
+        }
+
         protected virtual void Start()
         {
-            startPos = transform.position;
+            startPos = initialPosition;
+        }
+
+        /// <summary>
+        /// Restableix l'ítem al seu estat original per si s'ha de reiniciar una onada/secció.
+        /// </summary>
+        public void ResetPickup()
+        {
+            CacheInitialTransformIfNeeded();
+            StopAllCoroutines();
+            isCollected = false;
+            transform.SetPositionAndRotation(initialPosition, initialRotation);
+            transform.localScale = initialScale;
+            startPos = initialPosition;
+
+            if (triggerCollider == null) triggerCollider = GetComponent<Collider>();
+            if (triggerCollider != null) triggerCollider.enabled = true;
+
+            gameObject.SetActive(true);
         }
 
         protected virtual void Update()

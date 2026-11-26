@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 namespace Starfox.Core
@@ -6,6 +5,7 @@ namespace Starfox.Core
     /// <summary>
     /// Gestiona el tremolor suau de càmera (Camera Shake) quan la nau rep dany,
     /// xoca o detona bombes i explosions grans.
+    /// Compatible tant si comparteix GameObject amb RailCameraFollower com si va en una càmera filla/independent.
     /// </summary>
     [DefaultExecutionOrder(15)]
     public class CameraShake : MonoBehaviour
@@ -16,8 +16,14 @@ namespace Starfox.Core
         [SerializeField] private float defaultDamageDuration = 0.3f;
         [SerializeField] private float defaultDamageMagnitude = 0.35f;
 
-        private Vector3 originalLocalPos;
-        private Coroutine shakeCoroutine;
+        private float shakeDurationRemaining = 0f;
+        private float shakeTotalDuration = 0f;
+        private float shakeMagnitude = 0f;
+        private Vector3 currentShakeOffset = Vector3.zero;
+        private Vector3 lastAppliedLocalOffset = Vector3.zero;
+        private Component railFollowerOnSameObject;
+
+        public Vector3 CurrentShakeOffset => currentShakeOffset;
 
         private void Awake()
         {
@@ -27,7 +33,7 @@ namespace Starfox.Core
                 return;
             }
             Instance = this;
-            originalLocalPos = transform.localPosition;
+            railFollowerOnSameObject = GetComponent("RailCameraFollower");
         }
 
         private void OnEnable()
@@ -41,12 +47,9 @@ namespace Starfox.Core
             GameEvents.OnPlayerDamaged -= HandlePlayerDamaged;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
 
-            if (shakeCoroutine != null)
-            {
-                StopCoroutine(shakeCoroutine);
-                shakeCoroutine = null;
-            }
-            transform.localPosition = originalLocalPos;
+            ClearShakeTransformOffset();
+            shakeDurationRemaining = 0f;
+            currentShakeOffset = Vector3.zero;
         }
 
         private void OnDestroy()
@@ -64,11 +67,12 @@ namespace Starfox.Core
 
         public void Shake(float duration, float magnitude)
         {
-            if (shakeCoroutine != null)
-            {
-                StopCoroutine(shakeCoroutine);
-            }
-            shakeCoroutine = StartCoroutine(ShakeRoutine(duration, magnitude));
+            if (duration <= 0f || magnitude <= 0f) return;
+
+            // Mantenir el pic més intens si ja hi havia un tremolor actiu
+            shakeTotalDuration = Mathf.Max(shakeDurationRemaining, duration);
+            shakeDurationRemaining = shakeTotalDuration;
+            shakeMagnitude = Mathf.Max(shakeMagnitude, magnitude);
         }
 
         private void HandlePlayerDamaged()
@@ -81,24 +85,48 @@ namespace Starfox.Core
             Shake(0.8f, 0.8f);
         }
 
-        private IEnumerator ShakeRoutine(float duration, float magnitude)
+        private void Update()
         {
-            float elapsed = 0f;
-
-            while (elapsed < duration)
+            if (shakeDurationRemaining <= 0f)
             {
-                float strength = (1f - (elapsed / duration)) * magnitude;
-                float x = (Random.value * 2f - 1f) * strength;
-                float y = (Random.value * 2f - 1f) * strength;
-
-                transform.localPosition = originalLocalPos + new Vector3(x, y, 0f);
-
-                elapsed += Time.deltaTime;
-                yield return null;
+                currentShakeOffset = Vector3.zero;
+                shakeMagnitude = 0f;
+                return;
             }
 
-            transform.localPosition = originalLocalPos;
-            shakeCoroutine = null;
+            if (Time.timeScale <= 0f) return;
+
+            float normalizedRemaining = shakeTotalDuration > 0f ? Mathf.Clamp01(shakeDurationRemaining / shakeTotalDuration) : 0f;
+            float strength = normalizedRemaining * shakeMagnitude;
+            float x = (Random.value * 2f - 1f) * strength;
+            float y = (Random.value * 2f - 1f) * strength;
+            currentShakeOffset = new Vector3(x, y, 0f);
+
+            shakeDurationRemaining -= Time.deltaTime;
+            if (shakeDurationRemaining <= 0f)
+            {
+                shakeDurationRemaining = 0f;
+                shakeMagnitude = 0f;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            // Si RailCameraFollower és al mateix GameObject, ell ja suma CurrentShakeOffset sobre la posició neta.
+            if (railFollowerOnSameObject != null) return;
+
+            transform.localPosition -= lastAppliedLocalOffset;
+            lastAppliedLocalOffset = currentShakeOffset;
+            transform.localPosition += lastAppliedLocalOffset;
+        }
+
+        private void ClearShakeTransformOffset()
+        {
+            if (railFollowerOnSameObject == null && lastAppliedLocalOffset != Vector3.zero)
+            {
+                transform.localPosition -= lastAppliedLocalOffset;
+                lastAppliedLocalOffset = Vector3.zero;
+            }
         }
     }
 }

@@ -36,12 +36,19 @@ namespace Starfox.Enemies
         {
             base.Awake();
             seed = Random.Range(0f, 100f);
+            initialLocalPos = initialPosition;
         }
 
         protected override void Start()
         {
             base.Start();
-            initialLocalPos = transform.position;
+            nextFireTime = Time.time + Random.Range(0.5f, 1.5f);
+        }
+
+        public override void ResetEnemy()
+        {
+            base.ResetEnemy();
+            initialLocalPos = initialPosition;
             nextFireTime = Time.time + Random.Range(0.5f, 1.5f);
         }
 
@@ -77,9 +84,12 @@ namespace Starfox.Enemies
             // Orientació suau cap al jugador
             if (targetPlayer != null)
             {
-                Vector3 toPlayer = (targetPlayer.position - transform.position).normalized;
-                Quaternion lookRot = Quaternion.LookRotation(toPlayer);
-                transform.rotation = Quaternion.Euler(lookRot.eulerAngles.x, lookRot.eulerAngles.y, targetRoll);
+                Vector3 toPlayer = targetPlayer.position - transform.position;
+                if (toPlayer.sqrMagnitude > 0.001f)
+                {
+                    Quaternion lookRot = Quaternion.LookRotation(toPlayer.normalized);
+                    transform.rotation = Quaternion.Euler(lookRot.eulerAngles.x, lookRot.eulerAngles.y, targetRoll);
+                }
             }
             else
             {

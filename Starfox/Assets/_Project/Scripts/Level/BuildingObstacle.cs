@@ -46,7 +46,9 @@ namespace Starfox.Level
         private bool isDestroyed = false;
         private AudioSource audioSource;
         private Collider col;
-        private Material originalMaterial;
+        private Color originalColor = Color.white;
+        private bool hasCachedInitialState = false;
+        private Vector3 initialScale = Vector3.one;
         private Coroutine flashCoroutine;
 
         public bool IsDead => isDestroyed;
@@ -57,6 +59,7 @@ namespace Starfox.Level
         {
             col = GetComponent<Collider>();
             currentHealth = maxHealth;
+            CacheInitialStateIfNeeded();
 
             // Assegurar un AudioSource configurat
             audioSource = GetComponent<AudioSource>();
@@ -67,20 +70,26 @@ namespace Starfox.Level
                 audioSource.spatialBlend = 0.7f;
             }
 
-            if (targetRenderer == null)
-            {
-                targetRenderer = GetComponentInChildren<Renderer>();
-            }
-
-            if (targetRenderer != null)
-            {
-                originalMaterial = targetRenderer.material;
-            }
-
             // Assegurar l'etiqueta "Building"
             if (!gameObject.CompareTag("Building") && !gameObject.CompareTag("Obstacle") && !gameObject.CompareTag("Environment"))
             {
                 gameObject.tag = "Building";
+            }
+        }
+
+        private void CacheInitialStateIfNeeded()
+        {
+            if (hasCachedInitialState) return;
+            hasCachedInitialState = true;
+            initialScale = transform.localScale;
+
+            if (targetRenderer == null)
+            {
+                targetRenderer = GetComponentInChildren<Renderer>();
+            }
+            if (targetRenderer != null)
+            {
+                originalColor = targetRenderer.material.color;
             }
         }
 
@@ -124,8 +133,17 @@ namespace Starfox.Level
             if (shipController != null)
             {
                 // Empeny lleugerament la nau en el pla X/Y per desenganxar-la de l'estructura
-                Vector3 localPush = new Vector3(pushNormal.x, pushNormal.y, 0f).normalized * pushbackForce;
-                shipController.transform.position += localPush * Time.deltaTime;
+                Vector2 xyPush = new Vector2(pushNormal.x, pushNormal.y);
+                if (xyPush.sqrMagnitude < 0.001f)
+                {
+                    Vector3 fromCenter = shipController.transform.position - transform.position;
+                    xyPush = new Vector2(fromCenter.x, fromCenter.y);
+                }
+                if (xyPush.sqrMagnitude > 0.001f)
+                {
+                    Vector3 localPush = new Vector3(xyPush.x, xyPush.y, 0f).normalized * pushbackForce;
+                    shipController.transform.position += localPush * Time.deltaTime;
+                }
             }
 
             // Feedback VFX / SFX / Shake
@@ -166,15 +184,17 @@ namespace Starfox.Level
 
         private IEnumerator HitFlashRoutine()
         {
+            CacheInitialStateIfNeeded();
             if (targetRenderer != null)
             {
                 targetRenderer.material.color = hitFlashColor;
                 yield return new WaitForSeconds(hitFlashDuration);
-                if (targetRenderer != null && originalMaterial != null)
+                if (targetRenderer != null)
                 {
-                    targetRenderer.material.color = originalMaterial.color;
+                    targetRenderer.material.color = originalColor;
                 }
             }
+            flashCoroutine = null;
         }
 
         private IEnumerator DestructionRoutine()
@@ -223,12 +243,18 @@ namespace Starfox.Level
 
         public void ResetObstacle()
         {
+            CacheInitialStateIfNeeded();
+            StopAllCoroutines();
+            flashCoroutine = null;
+
             isDestroyed = false;
             currentHealth = maxHealth;
+            transform.localScale = initialScale;
+            if (col == null) col = GetComponent<Collider>();
             if (col != null) col.enabled = true;
-            if (targetRenderer != null && originalMaterial != null)
+            if (targetRenderer != null)
             {
-                targetRenderer.material.color = originalMaterial.color;
+                targetRenderer.material.color = originalColor;
             }
             gameObject.SetActive(true);
         }

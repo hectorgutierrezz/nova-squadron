@@ -140,40 +140,60 @@ namespace Starfox.Core
 
         private void CleanActiveProjectiles()
         {
-            // Neteja de làsers del jugador
-            PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>();
+            // Neteja de làsers del jugador retornant-los netament a l'ObjectPool
+            PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>(FindObjectsSortMode.None);
             for (int i = 0; i < activeLasers.Length; i++)
             {
                 if (activeLasers[i].gameObject.activeSelf)
                 {
-                    activeLasers[i].gameObject.SetActive(false);
+                    activeLasers[i].ForceReturnToPool();
                 }
             }
 
-            // Neteja de bombes del jugador
-            PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>();
+            // Neteja de bombes del jugador retornant-les netament a l'ObjectPool
+            PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>(FindObjectsSortMode.None);
             for (int i = 0; i < activeBombs.Length; i++)
             {
                 if (activeBombs[i].gameObject.activeSelf)
                 {
-                    activeBombs[i].gameObject.SetActive(false);
+                    activeBombs[i].ForceReturnToPool();
                 }
             }
 
-            // Neteja de làsers enemics
-            EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>();
+            // Neteja de làsers enemics retornant-los netament a l'ObjectPool
+            EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>(FindObjectsSortMode.None);
             for (int i = 0; i < activeEnemyLasers.Length; i++)
             {
                 if (activeEnemyLasers[i].gameObject.activeSelf)
                 {
-                    activeEnemyLasers[i].gameObject.SetActive(false);
+                    activeEnemyLasers[i].ForceReturnToPool();
+                }
+            }
+
+            // Neteja de míssils guiats del Boss (instanciats dinàmicament)
+            BossMissile[] activeMissiles = FindObjectsByType<BossMissile>(FindObjectsSortMode.None);
+            for (int i = 0; i < activeMissiles.Length; i++)
+            {
+                if (activeMissiles[i] != null)
+                {
+                    Destroy(activeMissiles[i].gameObject);
+                }
+            }
+
+            // Neteja d'ítems dropejats dinàmicament per enemics eliminats
+            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsSortMode.None);
+            for (int i = 0; i < pickups.Length; i++)
+            {
+                if (pickups[i] != null && pickups[i].IsRuntimeDrop)
+                {
+                    Destroy(pickups[i].gameObject);
                 }
             }
         }
 
         private void ResetSubsequentTriggers(float currentZ)
         {
-            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>();
+            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>(FindObjectsSortMode.None);
             for (int i = 0; i < triggers.Length; i++)
             {
                 if (triggers[i].transform.position.z >= currentZ - 5f)

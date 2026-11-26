@@ -136,14 +136,16 @@ namespace Starfox.Level
 
         private void HandlePlayerRespawned(Vector3 respawnPos)
         {
-            // Si el jugador ha reaparegut abans d'aquest trigger en Z, el reiniciem netament
-            if (respawnPos.z < (triggerZ - activationDistanceThreshold))
+            // Si el jugador ha reaparegut abans o just a l'inici d'aquesta onada (respawnPos.z <= triggerZ), la reiniciem netament
+            if (respawnPos.z <= triggerZ)
             {
                 ResetWave();
             }
-            // Si el jugador ha reaparegut després d'aquest trigger, netegem qualsevol enemic que hagi quedat enrere
+            // Si el jugador ha reaparegut més enllà d'aquest trigger, el marquem disparat i netegem per evitar reactivacions enrere
             else
             {
+                hasTriggered = true;
+                StopAllWaveCoroutines();
                 CleanupSpawnedInstances();
                 if (preplacedWaveRoot != null)
                 {
@@ -165,9 +167,26 @@ namespace Starfox.Level
             {
                 preplacedWaveRoot.SetActive(false);
 
-                // Restablir obstacles destruïbles (edificis). Els enemics es restabliran
-                // automàticament en estat actiu quan preplacedWaveRoot.SetActive(true) s'executi
-                // a ActivateWave(). Activar fills individuals amb el pare inactiu no té efecte visible.
+                // Restablir estat/posició/escala original de totes les entitats pre-col·locades;
+                // quedaran llestes en standby fins que preplacedWaveRoot.SetActive(true) s'executi a ActivateWave().
+                var enemies = preplacedWaveRoot.GetComponentsInChildren<EnemyBase>(true);
+                for (int i = 0; i < enemies.Length; i++)
+                {
+                    enemies[i].ResetEnemy();
+                }
+
+                var pickups = preplacedWaveRoot.GetComponentsInChildren<PickupBase>(true);
+                for (int i = 0; i < pickups.Length; i++)
+                {
+                    pickups[i].ResetPickup();
+                }
+
+                var asteroids = preplacedWaveRoot.GetComponentsInChildren<AsteroidObstacle>(true);
+                for (int i = 0; i < asteroids.Length; i++)
+                {
+                    asteroids[i].ResetObstacle();
+                }
+
                 var obstacles = preplacedWaveRoot.GetComponentsInChildren<BuildingObstacle>(true);
                 for (int i = 0; i < obstacles.Length; i++)
                 {

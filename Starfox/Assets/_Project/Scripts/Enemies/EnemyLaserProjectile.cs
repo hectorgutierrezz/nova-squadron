@@ -72,9 +72,22 @@ namespace Starfox.Enemies
         {
             if (hasImpacted) return;
 
-            // Ignorar altres enemics o projectils enemics
+            // Ignorar altres enemics, el Boss, projectils i triggers invisibles de nivell/pickups
             if (other.CompareTag("Enemy") || other.GetComponentInParent<EnemyBase>() != null) return;
+            if (other.CompareTag("Boss") || other.GetComponentInParent<BossController>() != null || other.GetComponentInParent<BossWeakpoint>() != null) return;
             if (other.CompareTag("EnemyProjectile") || other.GetComponent<EnemyLaserProjectile>() != null) return;
+            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
+            if (other.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
+                other.GetComponent<Starfox.Level.WaveTrigger>() != null ||
+                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return;
+            if (other.isTrigger &&
+                other.GetComponentInParent<PlayerHealthShield>() == null &&
+                !other.CompareTag("Obstacle") &&
+                !other.CompareTag("Building") &&
+                !other.CompareTag("Environment"))
+            {
+                return;
+            }
 
             hasImpacted = true;
 
@@ -97,6 +110,12 @@ namespace Starfox.Enemies
                 ObjectPool.Instance.Spawn(impactVFXPoolKey, transform.position, Quaternion.LookRotation(-transform.forward));
             }
 
+            ReturnToPool();
+        }
+
+        public void ForceReturnToPool()
+        {
+            hasImpacted = true;
             ReturnToPool();
         }
 

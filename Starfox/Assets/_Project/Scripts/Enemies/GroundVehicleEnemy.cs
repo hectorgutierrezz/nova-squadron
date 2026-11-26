@@ -36,7 +36,15 @@ namespace Starfox.Enemies
         protected override void Start()
         {
             base.Start();
-            startPosition = transform.position;
+            startPosition = initialPosition;
+            nextFireTime = Time.time + Random.Range(1.0f, 2.0f);
+        }
+
+        public override void ResetEnemy()
+        {
+            base.ResetEnemy();
+            startPosition = initialPosition;
+            patrolDirection = 1f;
             nextFireTime = Time.time + Random.Range(1.0f, 2.0f);
         }
 
@@ -77,13 +85,18 @@ namespace Starfox.Enemies
             if (targetPlayer == null || turretPivot == null) return;
 
             Vector3 directionToPlayer = targetPlayer.position - turretPivot.position;
+            if (directionToPlayer.sqrMagnitude < 0.001f) return;
+
             Quaternion targetRot = Quaternion.LookRotation(directionToPlayer);
 
-            // Restringir el pitch ascendent per no girar cap al terra
+            // A Unity, inclinar el canó cap amunt (+Y) correspon a un angle X negatiu:
+            // així [-maxPitchAngle, -minPitchAngle] permet apuntar fins a +65° amunt i restringeix girar cap al terra.
             Vector3 euler = targetRot.eulerAngles;
             float pitch = euler.x;
             if (pitch > 180f) pitch -= 360f;
-            pitch = Mathf.Clamp(pitch, minPitchAngle, maxPitchAngle);
+            float minXRot = -Mathf.Abs(maxPitchAngle);
+            float maxXRot = Mathf.Abs(minPitchAngle);
+            pitch = Mathf.Clamp(pitch, minXRot, maxXRot);
 
             Quaternion clampedRot = Quaternion.Euler(pitch, euler.y, 0f);
             turretPivot.rotation = Quaternion.Slerp(turretPivot.rotation, clampedRot, turretRotationSpeed * Time.deltaTime);

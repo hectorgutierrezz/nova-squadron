@@ -43,6 +43,19 @@ namespace Starfox.Enemies
             nextFireTime = Time.time + Random.Range(1.0f, 2.5f);
         }
 
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            isAttacking = false;
+        }
+
+        public override void ResetEnemy()
+        {
+            base.ResetEnemy();
+            isAttacking = false;
+            nextFireTime = Time.time + Random.Range(1.0f, 2.5f);
+        }
+
         protected override void Update()
         {
             if (isDead) return;
@@ -70,7 +83,7 @@ namespace Starfox.Enemies
             }
 
             // Pitch: rotació vertical dels canons
-            if (pitchPivot != null)
+            if (pitchPivot != null && toPlayer.sqrMagnitude > 0.01f)
             {
                 Quaternion targetPitch = Quaternion.LookRotation(toPlayer);
                 pitchPivot.rotation = Quaternion.Slerp(pitchPivot.rotation, targetPitch, trackingSpeed * Time.deltaTime);

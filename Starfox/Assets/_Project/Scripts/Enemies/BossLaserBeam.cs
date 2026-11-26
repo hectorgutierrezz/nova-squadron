@@ -37,11 +37,13 @@ namespace Starfox.Enemies
 
         private AudioSource audioSource;
         private bool isFiring = false;
+        private Quaternion initialLocalRotation;
 
         public bool IsFiring => isFiring;
 
         private void Awake()
         {
+            initialLocalRotation = transform.localRotation;
             audioSource = GetComponent<AudioSource>();
             if (audioSource == null)
             {
@@ -119,16 +121,38 @@ namespace Starfox.Enemies
                 Vector3 startPos = transform.position;
                 Vector3 endPos = startPos + transform.forward * beamLength;
 
-                // Test de col·lisió contra la nau del jugador
-                if (Physics.SphereCast(startPos, 1.2f, transform.forward, out RaycastHit hit, beamLength, hitLayers))
+                // Test de col·lisió travessant el propi cos del Boss, projectils i triggers invisibles
+                RaycastHit[] hits = Physics.SphereCastAll(startPos, 1.2f, transform.forward, beamLength, hitLayers);
+                if (hits != null && hits.Length > 0)
                 {
-                    endPos = hit.point;
-                    if (hit.collider.CompareTag("Player") || hit.collider.GetComponentInParent<PlayerShipController>() != null)
+                    System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                    for (int i = 0; i < hits.Length; i++)
                     {
-                        var playerHealth = hit.collider.GetComponentInParent<PlayerHealthShield>();
-                        if (playerHealth != null)
+                        Collider col = hits[i].collider;
+                        if (col == null) continue;
+
+                        if (col.CompareTag("Boss") || col.GetComponentInParent<BossController>() != null || col.GetComponentInParent<BossWeakpoint>() != null) continue;
+                        if (col.GetComponent<PlayerLaserProjectile>() != null || col.GetComponent<PlayerBombProjectile>() != null ||
+                            col.GetComponent<EnemyLaserProjectile>() != null || col.GetComponent<BossMissile>() != null) continue;
+                        if (col.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
+                            col.GetComponent<Starfox.Level.WaveTrigger>() != null ||
+                            col.GetComponentInParent<Starfox.Level.PickupBase>() != null) continue;
+
+                        if (col.CompareTag("Player") || col.GetComponentInParent<PlayerShipController>() != null)
                         {
-                            playerHealth.TakeSolidCollisionDamage(damagePerSecond * Time.deltaTime);
+                            endPos = hits[i].point;
+                            var playerHealth = col.GetComponentInParent<PlayerHealthShield>();
+                            if (playerHealth != null)
+                            {
+                                playerHealth.TakeSolidCollisionDamage(damagePerSecond * Time.deltaTime);
+                            }
+                            break;
+                        }
+
+                        if (!col.isTrigger)
+                        {
+                            endPos = hits[i].point;
+                            break;
                         }
                     }
                 }
@@ -153,6 +177,7 @@ namespace Starfox.Enemies
         public void StopBeam()
         {
             StopAllCoroutines();
+            transform.localRotation = initialLocalRotation;
             if (chargeLineRenderer != null) chargeLineRenderer.enabled = false;
             if (beamLineRenderer != null) beamLineRenderer.enabled = false;
             if (chargeParticles != null) chargeParticles.Stop();

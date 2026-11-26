@@ -30,10 +30,13 @@ namespace Starfox.Enemies
         [SerializeField] private AudioClip hitSFX;
         [SerializeField] private AudioClip destructionSFX;
 
+        public event Action<BossWeakpoint, float> OnWeakpointDamaged;
         public event Action<BossWeakpoint> OnWeakpointDestroyed;
 
         private Collider col;
-        private Material originalMaterial;
+        private Color originalColor = Color.white;
+        private bool hasCachedInitialColor = false;
+        private bool isVulnerable = true;
         private Coroutine flashCoroutine;
         private AudioSource audioSource;
 
@@ -42,6 +45,7 @@ namespace Starfox.Enemies
         public float CurrentHealth => currentHealth;
         public bool IsDead => isDestroyed;
         public bool IsDestroyed => isDestroyed;
+        public bool IsVulnerable => isVulnerable;
 
         private void Awake()
         {
@@ -56,15 +60,7 @@ namespace Starfox.Enemies
                 audioSource.spatialBlend = 0.6f;
             }
 
-            if (targetRenderer == null)
-            {
-                targetRenderer = GetComponentInChildren<Renderer>();
-            }
-
-            if (targetRenderer != null)
-            {
-                originalMaterial = targetRenderer.material;
-            }
+            CacheOriginalColorIfNeeded();
 
             if (persistentDamageFireVFX != null)
             {
@@ -77,11 +73,40 @@ namespace Starfox.Enemies
             }
         }
 
+        private void CacheOriginalColorIfNeeded()
+        {
+            if (hasCachedInitialColor) return;
+            if (targetRenderer == null)
+            {
+                targetRenderer = GetComponentInChildren<Renderer>();
+            }
+            if (targetRenderer != null)
+            {
+                originalColor = targetRenderer.material.color;
+                hasCachedInitialColor = true;
+            }
+        }
+
+        public void SetVulnerable(bool vulnerable)
+        {
+            isVulnerable = vulnerable;
+        }
+
         public void TakeDamage(float amount)
         {
             if (isDestroyed) return;
 
-            currentHealth -= amount;
+            if (!isVulnerable)
+            {
+                // Feedback visual de blindatge (escut actiu), però sense rebre dany
+                if (hitSparksVFX != null) hitSparksVFX.Play();
+                if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
+                return;
+            }
+
+            float prevHealth = currentHealth;
+            currentHealth = Mathf.Max(0f, currentHealth - amount);
+            float appliedDamage = prevHealth - currentHealth;
 
             if (hitSparksVFX != null) hitSparksVFX.Play();
             if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
@@ -89,24 +114,27 @@ namespace Starfox.Enemies
             if (flashCoroutine != null) StopCoroutine(flashCoroutine);
             flashCoroutine = StartCoroutine(HitFlashRoutine());
 
+            OnWeakpointDamaged?.Invoke(this, appliedDamage);
+
             if (currentHealth <= 0f)
             {
-                currentHealth = 0f;
                 DestroyWeakpoint();
             }
         }
 
         private IEnumerator HitFlashRoutine()
         {
+            CacheOriginalColorIfNeeded();
             if (targetRenderer != null)
             {
                 targetRenderer.material.color = hitFlashColor;
                 yield return new WaitForSeconds(hitFlashDuration);
-                if (targetRenderer != null && originalMaterial != null)
+                if (targetRenderer != null && hasCachedInitialColor)
                 {
-                    targetRenderer.material.color = originalMaterial.color;
+                    targetRenderer.material.color = originalColor;
                 }
             }
+            flashCoroutine = null;
         }
 
         private void DestroyWeakpoint()
@@ -139,13 +167,15 @@ namespace Starfox.Enemies
 
         public void ResetWeakpoint()
         {
+            StopAllCoroutines();
+            flashCoroutine = null;
             isDestroyed = false;
             currentHealth = maxHealth;
             if (col != null) col.enabled = true;
             if (persistentDamageFireVFX != null) persistentDamageFireVFX.Stop();
-            if (targetRenderer != null && originalMaterial != null)
+            if (targetRenderer != null && hasCachedInitialColor)
             {
-                targetRenderer.material.color = originalMaterial.color;
+                targetRenderer.material.color = originalColor;
             }
         }
     }

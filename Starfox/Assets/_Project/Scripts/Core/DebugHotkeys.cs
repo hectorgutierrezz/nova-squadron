@@ -56,29 +56,44 @@ namespace Starfox.Core
                 return;
             }
 
-            // Si el joc estava en GameOver o Pausat, restablir l'estat a Playing
+            // Si el joc estava en GameOver/Victory/Pausat o amb una reaparició pendent, restablir estat jugable
             if (GameManager.Instance != null)
             {
+                GameManager.Instance.CancelPendingRespawn();
+                if (GameManager.Instance.CurrentLives <= 0)
+                {
+                    GameManager.Instance.ResetGameSession();
+                }
                 if (GameManager.Instance.CurrentState != GameState.Playing)
                 {
                     GameManager.Instance.SetState(GameState.Playing);
                 }
             }
 
-            // Restablir escut complet si la nau estava malmesa o destruïda
+            // Restablir escut complet si la nau estava malmesa; si estava morta, CheckpointManager la reviu en TeleportToCheckpoint
             if (playerHealth == null)
             {
                 playerHealth = FindAnyObjectByType<PlayerHealthShield>();
             }
-            if (playerHealth != null)
+            bool wasDead = playerHealth != null && playerHealth.IsDead;
+
+            if (playerHealth != null && !wasDead)
             {
                 playerHealth.HealShield(playerHealth.MaxShield);
             }
 
-            // Executar el salt al checkpoint: primer notificar el checkpoint (GameManager actualitza CurrentCheckpointIndex),
-            // després teleportar (CheckpointManager usa ja l'índex actualitzat).
+            // Primer notificar el checkpoint (GameManager actualitza CurrentCheckpointIndex;
+            // si el jugador era mort, CheckpointManager executa TeleportToCheckpoint aquí mateix).
             GameEvents.TriggerCheckpointReached(checkpointIndex);
-            CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
+            if (!wasDead)
+            {
+                CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
+            }
+            else if (playerHealth != null && playerHealth.IsDead)
+            {
+                // Salvaguarda per si CheckpointManager no estava subscrit en aquell instant
+                CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
+            }
 
             Debug.Log($"[DebugHotkeys] Salt executat a: {checkpointName} (Index {checkpointIndex})");
         }

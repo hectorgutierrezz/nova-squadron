@@ -33,6 +33,10 @@ namespace Starfox.Level
             {
                 laserBeamCollider = laserBeamVisual.GetComponent<Collider>();
             }
+            if (laserBeamCollider == null)
+            {
+                laserBeamCollider = GetComponent<Collider>();
+            }
         }
 
         private void OnEnable()

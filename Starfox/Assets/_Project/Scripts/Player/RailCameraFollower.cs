@@ -1,4 +1,5 @@
 using UnityEngine;
+using Starfox.Core;
 
 namespace Starfox.Player
 {
@@ -24,6 +25,8 @@ namespace Starfox.Player
         [SerializeField] private float followRatio = 0.8f;
 
         private RailMover railMover;
+        private CameraShake cameraShakeOnSelf;
+        private Vector3 unshakenPosition;
 
         private void Awake()
         {
@@ -41,6 +44,9 @@ namespace Starfox.Player
             {
                 shipTransform = railMover.PlayerShip;
             }
+
+            cameraShakeOnSelf = GetComponent<CameraShake>();
+            unshakenPosition = transform.position;
         }
 
         private void Start()
@@ -52,8 +58,8 @@ namespace Starfox.Player
         {
             if (railTransform == null || shipTransform == null) return;
 
-            Vector3 targetPos = ComputeTargetPosition();
-            transform.position = targetPos;
+            unshakenPosition = ComputeTargetPosition();
+            transform.position = unshakenPosition;
             transform.LookAt(shipTransform.position + Vector3.forward * 15f);
         }
 
@@ -65,10 +71,13 @@ namespace Starfox.Player
             float tx = 1f - Mathf.Exp(-smoothSpeedX * Time.deltaTime);
             float ty = 1f - Mathf.Exp(-smoothSpeedY * Time.deltaTime);
 
-            float nextX = Mathf.Lerp(transform.position.x, desired.x, tx);
-            float nextY = Mathf.Lerp(transform.position.y, desired.y, ty);
+            float nextX = Mathf.Lerp(unshakenPosition.x, desired.x, tx);
+            float nextY = Mathf.Lerp(unshakenPosition.y, desired.y, ty);
 
-            transform.position = new Vector3(nextX, nextY, desired.z);
+            unshakenPosition = new Vector3(nextX, nextY, desired.z);
+
+            Vector3 shakeOffset = cameraShakeOnSelf != null ? cameraShakeOnSelf.CurrentShakeOffset : Vector3.zero;
+            transform.position = unshakenPosition + shakeOffset;
 
             // Lleugera mirada cap a la part davantera de la nau
             Vector3 lookTarget = shipTransform.position + Vector3.forward * 15f;

@@ -201,6 +201,11 @@ namespace Starfox.Level
 
         private void HandlePlayerRespawned(Vector3 respawnPos)
         {
+            if (bossController != null)
+            {
+                bossController.ResetBoss();
+            }
+
             if (respawnPos.z < bossArenaZ)
             {
                 isBossArenaReached = false;
@@ -208,10 +213,11 @@ namespace Starfox.Level
                 {
                     railMover.SetPause(false);
                 }
-                if (bossController != null)
-                {
-                    bossController.ResetBoss();
-                }
+            }
+            else
+            {
+                // Salt directe / reaparició a l'arena del Boss (tecla debug '3'): re-activar l'arena i aturar el raïl
+                ReachBossArena();
             }
             UpdateCurrentSegment();
         }

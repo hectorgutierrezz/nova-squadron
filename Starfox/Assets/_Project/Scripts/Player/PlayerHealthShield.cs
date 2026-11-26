@@ -196,11 +196,19 @@ namespace Starfox.Player
             if (isDead) return;
             isDead = true;
 
+            if (invulnerabilityCoroutine != null)
+            {
+                StopCoroutine(invulnerabilityCoroutine);
+                invulnerabilityCoroutine = null;
+            }
+            isInvulnerable = false;
+
             // Aturar avanç del raïl i desactivar controls
             if (railMover == null) railMover = GetComponentInParent<RailMover>();
             if (railMover != null) railMover.SetPause(true);
 
             if (shipController != null) shipController.enabled = false;
+            if (barrelRoll != null) barrelRoll.enabled = false;
             if (laserWeapon != null)
             {
                 laserWeapon.ResetLaserLevel(); // Requisit PDF: es perden totes les millores
@@ -208,9 +216,16 @@ namespace Starfox.Player
             }
             if (bombWeapon != null) bombWeapon.enabled = false;
 
-            // Amagar el model visual de la nau (sense destruir el GameObject)
+            // Amagar el model visual de la nau (sense desactivar mai el GameObject arrel del jugador!)
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
-            visuals.gameObject.SetActive(false);
+            if (visuals != transform)
+            {
+                visuals.gameObject.SetActive(false);
+            }
+            else
+            {
+                SetRenderersVisible(false);
+            }
 
             // Efecte de gran explosió
             if (deathExplosionVFX != null)
@@ -239,10 +254,18 @@ namespace Starfox.Player
 
             // Reaparèixer i reactivar visuals
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
-            visuals.gameObject.SetActive(true);
+            if (visuals != transform)
+            {
+                visuals.gameObject.SetActive(true);
+            }
+            else
+            {
+                SetRenderersVisible(true);
+            }
 
             // Reactivar controls de moviment i armes
             if (shipController != null) shipController.enabled = true;
+            if (barrelRoll != null) barrelRoll.enabled = true;
             if (laserWeapon != null) laserWeapon.enabled = true;
             if (bombWeapon != null) bombWeapon.enabled = true;
 
@@ -311,14 +334,25 @@ namespace Starfox.Player
             if (target.CompareTag("Player") || target.transform.IsChildOf(transform)) return;
             if (target.GetComponent<PlayerLaserProjectile>() != null || target.GetComponent<PlayerBombProjectile>() != null) return;
 
-            // Col·lisió amb projectils enemics
+            // Si l'entitat ja té un controlador propi que aplica el seu dany exacte i VFX/condicions
+            // (p. ex. LaserGateObstacle desactivat, BuildingObstacle amb pushback, BossMissile, EnemyLaserProjectile),
+            // deleguem en ella per evitar dany duplicat o condicions de carrera.
+            if (target.GetComponentInParent<Starfox.Enemies.EnemyLaserProjectile>() != null ||
+                target.GetComponentInParent<Starfox.Enemies.BossMissile>() != null ||
+                target.GetComponentInParent<Starfox.Level.ObstacleBase>() != null ||
+                target.GetComponentInParent<Starfox.Level.BuildingObstacle>() != null)
+            {
+                return;
+            }
+
+            // Col·lisió amb projectils enemics genèrics (sense EnemyLaserProjectile/BossMissile)
             if (target.CompareTag("EnemyProjectile") || target.layer == LayerMask.NameToLayer("EnemyProjectiles"))
             {
                 TakeDamage(defaultProjectileDamage, isSolidCollision: false);
                 return;
             }
 
-            // Col·lisió sòlida amb obstacles (asteroides, barreres) o elements decoratius col·lisionables (edificis)
+            // Col·lisió sòlida amb geometria genèrica etiquetada sense component dedicat
             if (target.CompareTag("Obstacle") || target.CompareTag("Building") || target.CompareTag("Environment"))
             {
                 TakeDamage(defaultSolidCollisionDamage, isSolidCollision: true);

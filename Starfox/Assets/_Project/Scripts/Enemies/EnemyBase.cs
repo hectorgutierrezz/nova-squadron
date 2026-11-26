@@ -46,15 +46,30 @@ namespace Starfox.Enemies
         protected List<Renderer> cachedRenderers = new List<Renderer>();
         protected Coroutine hitFlashCoroutine;
 
+        protected Vector3 initialPosition;
+        protected Quaternion initialRotation;
+        protected Vector3 initialScale = Vector3.one;
+        private bool hasCachedInitialTransform = false;
+
         public float CurrentHealth => currentHealth;
         public float MaxHealth => maxHealth;
         public bool IsDead => isDead;
 
         protected virtual void Awake()
         {
+            CacheInitialTransformIfNeeded();
             mainCollider = GetComponent<Collider>();
             GetComponentsInChildren(true, cachedRenderers);
             currentHealth = maxHealth;
+        }
+
+        protected void CacheInitialTransformIfNeeded()
+        {
+            if (hasCachedInitialTransform) return;
+            hasCachedInitialTransform = true;
+            initialPosition = transform.position;
+            initialRotation = transform.rotation;
+            initialScale = transform.localScale;
         }
 
         protected virtual void Start()
@@ -64,11 +79,34 @@ namespace Starfox.Enemies
 
         protected virtual void OnEnable()
         {
+            CacheInitialTransformIfNeeded();
             isDead = false;
             currentHealth = maxHealth;
             if (mainCollider != null) mainCollider.enabled = true;
             SetRenderersEnabled(true);
-            transform.localScale = Vector3.one;
+            transform.localScale = initialScale;
+        }
+
+        /// <summary>
+        /// Restableix completament l'enemic al seu estat i posició originals (per a reinici d'onades/checkpoints).
+        /// </summary>
+        public virtual void ResetEnemy()
+        {
+            CacheInitialTransformIfNeeded();
+            StopAllCoroutines();
+            hitFlashCoroutine = null;
+
+            isDead = false;
+            currentHealth = maxHealth;
+            transform.SetPositionAndRotation(initialPosition, initialRotation);
+            transform.localScale = initialScale;
+
+            if (mainCollider == null) mainCollider = GetComponent<Collider>();
+            if (mainCollider != null) mainCollider.enabled = true;
+            if (cachedRenderers.Count == 0) GetComponentsInChildren(true, cachedRenderers);
+            SetRenderersEnabled(true);
+
+            gameObject.SetActive(true);
         }
 
         protected virtual void Update()
@@ -184,7 +222,11 @@ namespace Starfox.Enemies
                 GameObject prefab = dropPrefabs[index];
                 if (prefab != null)
                 {
-                    Instantiate(prefab, transform.position, Quaternion.identity);
+                    GameObject dropped = Instantiate(prefab, transform.position, Quaternion.identity);
+                    if (dropped.TryGetComponent<Starfox.Level.PickupBase>(out var pickup))
+                    {
+                        pickup.IsRuntimeDrop = true;
+                    }
                 }
             }
         }
