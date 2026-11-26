@@ -50,6 +50,8 @@ namespace Starfox.Core
         private float masterVolume = 1f;
         private float musicVolume = 0.8f;
         private float sfxVolume = 1f;
+        private float lastShieldAmount = 100f;
+        private int lastBombsCount = 3;
 
         public float MasterVolume => masterVolume;
         public float MusicVolume => musicVolume;
@@ -351,6 +353,12 @@ namespace Starfox.Core
 
         private void HandleShieldChanged(float current, float max)
         {
+            if (current > lastShieldAmount && shieldRestoreSFX != null)
+            {
+                PlaySFX(shieldRestoreSFX, 0.9f);
+            }
+            lastShieldAmount = current;
+
             float ratio = max > 0f ? current / max : 0f;
             bool isCritical = ratio > 0f && ratio <= 0.25f;
 
@@ -401,7 +409,11 @@ namespace Starfox.Core
 
         private void HandleBombsChanged(int bombs)
         {
-            // Esdeveniment opcional per recollida de bombes
+            if (bombs > lastBombsCount && bombPickupSFX != null)
+            {
+                PlaySFX(bombPickupSFX, 0.9f);
+            }
+            lastBombsCount = bombs;
         }
 
         private void HandlePlayerDied()

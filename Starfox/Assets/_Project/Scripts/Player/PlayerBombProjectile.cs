@@ -119,6 +119,7 @@ namespace Starfox.Player
             }
 
             CameraShake.TriggerShake(0.35f, 0.45f);
+            GameFeelHelper.TriggerHitStop(0.04f);
 
             ReturnToPool();
         }

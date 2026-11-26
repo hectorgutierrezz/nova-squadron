@@ -162,6 +162,9 @@ namespace Starfox.Level
             {
                 CameraShake.Instance.Shake(cameraShakeIntensity, cameraShakeDuration);
             }
+
+            // Game Feel: Micro congelament de temps per contundència de xoc físic
+            GameFeelHelper.TriggerHitStop(0.04f);
         }
         #endregion
 

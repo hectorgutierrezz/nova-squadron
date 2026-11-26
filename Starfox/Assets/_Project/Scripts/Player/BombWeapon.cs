@@ -87,6 +87,12 @@ namespace Starfox.Player
                 ObjectPool.Instance.Spawn(bombPoolKey, muzzle.position, rotation);
             }
 
+            // Game Feel: Contundent retrocés de llançament de bomba
+            if (controller != null)
+            {
+                controller.ApplyRecoil(0.22f);
+            }
+
             if (audioSource != null && launchSFX != null)
             {
                 audioSource.PlayOneShot(launchSFX);

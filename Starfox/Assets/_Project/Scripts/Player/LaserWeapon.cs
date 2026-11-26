@@ -105,6 +105,12 @@ namespace Starfox.Player
                 muzzleFlashVFX.Play();
             }
 
+            // Game Feel: Recoil físic sobre la nau
+            if (controller != null)
+            {
+                controller.ApplyRecoil(currentLevel == 3 ? 0.08f : 0.05f);
+            }
+
             if (audioSource != null && laserSFX != null)
             {
                 audioSource.PlayOneShot(laserSFX);
