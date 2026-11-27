@@ -20,6 +20,8 @@ namespace Starfox.Player
 
         private float currentLifeTime = 0f;
         private bool hasImpacted = false;
+        private TrailRenderer[] cachedTrails;
+        private ParticleSystem[] cachedParticles;
 
         private void Awake()
         {
@@ -33,19 +35,47 @@ namespace Starfox.Player
             {
                 col.isTrigger = true;
             }
+
+            cachedTrails = GetComponentsInChildren<TrailRenderer>(true);
+            cachedParticles = GetComponentsInChildren<ParticleSystem>(true);
         }
 
         private void OnEnable()
         {
             currentLifeTime = 0f;
             hasImpacted = false;
+
+            if (cachedTrails != null)
+            {
+                for (int i = 0; i < cachedTrails.Length; i++) cachedTrails[i].Clear();
+            }
+            if (cachedParticles != null)
+            {
+                for (int i = 0; i < cachedParticles.Length; i++) { cachedParticles[i].Clear(true); cachedParticles[i].Play(true); }
+            }
         }
 
         private void Update()
         {
-            if (hasImpacted) return;
+            if (hasImpacted || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            transform.position += transform.forward * (speed * Time.deltaTime);
+            float stepDistance = speed * Time.deltaTime;
+            Vector3 origin = transform.position;
+            Vector3 dir = transform.forward;
+
+            // Swept Raycast anti-tunneling (a 120 u/s un làser pot saltar 2-4m per frame)
+            if (stepDistance > 0.001f && Physics.Raycast(origin, dir, out RaycastHit hit, stepDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            {
+                if (!ShouldIgnoreCollider(hit.collider))
+                {
+                    transform.position = hit.point;
+                    ProcessImpact(hit.collider);
+                    return;
+                }
+            }
+
+            transform.position = origin + dir * stepDistance;
 
             currentLifeTime += Time.deltaTime;
             if (currentLifeTime >= lifetime)
@@ -60,26 +90,34 @@ namespace Starfox.Player
             damage = newDamage;
         }
 
-        private void OnTriggerEnter(Collider other)
+        private bool ShouldIgnoreCollider(Collider other)
         {
-            if (hasImpacted) return;
-
-            // Ignorar la nau del jugador, els propis projectils i triggers invisibles de nivell/pickups/projectils enemics
-            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
-            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
-            if (other.GetComponent<EnemyLaserProjectile>() != null) return;
+            if (other == null) return true;
+            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return true;
+            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return true;
+            if (other.GetComponent<EnemyLaserProjectile>() != null) return true;
             if (other.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
                 other.GetComponent<Starfox.Level.WaveTrigger>() != null ||
-                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return;
+                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return true;
             if (other.isTrigger &&
                 other.GetComponentInParent<IDamageable>() == null &&
                 !other.CompareTag("Obstacle") &&
                 !other.CompareTag("Building") &&
                 !other.CompareTag("Environment"))
             {
-                return;
+                return true;
             }
+            return false;
+        }
 
+        private void OnTriggerEnter(Collider other)
+        {
+            if (hasImpacted || ShouldIgnoreCollider(other)) return;
+            ProcessImpact(other);
+        }
+
+        private void ProcessImpact(Collider other)
+        {
             hasImpacted = true;
 
             // Detecció d'enemics i entitats destructibles (IDamageable)
@@ -109,7 +147,7 @@ namespace Starfox.Player
 
         private void ReturnToPool()
         {
-            if (ObjectPool.Instance != null)
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(poolKey))
             {
                 ObjectPool.Instance.Despawn(poolKey, gameObject);
             }

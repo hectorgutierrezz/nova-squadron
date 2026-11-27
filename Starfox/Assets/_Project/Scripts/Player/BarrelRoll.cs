@@ -25,10 +25,12 @@ namespace Starfox.Player
         [SerializeField] private AudioClip rollSound;
 
         private bool isRolling = false;
-        private float lastRollTime = -999f;
+        private float nextRollAllowedTime = 0f;
+        private float rollElapsed = 0f;
+        private int activeDirection = -1;
+        private Quaternion standaloneStartRot = Quaternion.identity;
         private ArwingShipHierarchy hierarchy;
         private PlayerShipController shipController;
-        private Coroutine rollCoroutine;
 
         public bool IsRolling => isRolling;
         public bool IsInvulnerable => isRolling;
@@ -40,16 +42,37 @@ namespace Starfox.Player
             shipController = GetComponent<PlayerShipController>();
         }
 
+        private void OnEnable()
+        {
+            GameEvents.OnGameStateChanged += HandleGameStateChanged;
+        }
+
         private void OnDisable()
         {
-            if (rollCoroutine != null)
+            GameEvents.OnGameStateChanged -= HandleGameStateChanged;
+            CancelRoll();
+        }
+
+        private void HandleGameStateChanged(GameState state)
+        {
+            if (state != GameState.Playing && state != GameState.Paused)
             {
-                StopCoroutine(rollCoroutine);
-                rollCoroutine = null;
+                CancelRoll();
             }
+        }
+
+        public void CancelRoll()
+        {
+            if (isRolling && shipController == null)
+            {
+                Transform targetVisuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
+                targetVisuals.localRotation = standaloneStartRot;
+            }
+
             isRolling = false;
+            rollElapsed = 0f;
             CurrentRollOffset = 0f;
-            if (shieldSpiralVFX != null) shieldSpiralVFX.Stop();
+            if (shieldSpiralVFX != null) shieldSpiralVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         private void Update()
@@ -57,63 +80,67 @@ namespace Starfox.Player
             if (Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
+            // Si hi ha un Barrel Roll en curs, actualitzar-lo aquí abans de PlayerShipController (-10) sense lag de corrutina
+            if (isRolling)
+            {
+                float safeDuration = Mathf.Max(0.05f, rollDuration);
+                rollElapsed += Time.deltaTime;
+                float progress = Mathf.Clamp01(rollElapsed / safeDuration);
+                float eased = progress * progress * (3f - 2f * progress);
+
+                CurrentRollOffset = Mathf.Lerp(0f, totalDegrees * activeDirection, eased);
+
+                if (shipController == null)
+                {
+                    Transform targetVisuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
+                    targetVisuals.localRotation = standaloneStartRot * Quaternion.Euler(0f, 0f, CurrentRollOffset);
+                }
+
+                if (progress >= 1f)
+                {
+                    FinishRoll();
+                }
+                return;
+            }
+
             // Activació amb la tecla Espai
             if (Input.GetKeyDown(KeyCode.Space) && CanRoll())
             {
-                // Determinar direcció del gir segons l'input horitzontal (A/D o Fletxes)
                 float hInput = Input.GetAxisRaw("Horizontal");
-                int rollDirection = hInput < 0 ? 1 : -1; // 1: Esquerra, -1: Dreta
-
-                rollCoroutine = StartCoroutine(PerformRoll(rollDirection));
+                StartRoll(hInput < 0 ? 1 : -1); // 1: Esquerra, -1: Dreta
             }
         }
 
         public bool CanRoll()
         {
-            return !isRolling && (Time.time >= lastRollTime + cooldown);
+            return !isRolling && (Time.time >= nextRollAllowedTime);
         }
 
-        private IEnumerator PerformRoll(int direction)
+        private void StartRoll(int direction)
         {
             isRolling = true;
+            rollElapsed = 0f;
+            activeDirection = direction;
             CurrentRollOffset = 0f;
-            lastRollTime = Time.time;
+
+            Transform targetVisuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
+            standaloneStartRot = targetVisuals.localRotation;
 
             if (shieldSpiralVFX != null) shieldSpiralVFX.Play();
             if (audioSource != null && rollSound != null) audioSource.PlayOneShot(rollSound);
+        }
 
-            Transform targetVisuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
-            Quaternion standaloneStartRot = targetVisuals.localRotation;
-
-            float elapsed = 0f;
-            float safeDuration = Mathf.Max(0.05f, rollDuration);
-
-            while (elapsed < safeDuration)
-            {
-                elapsed += Time.deltaTime;
-                float progress = Mathf.Clamp01(elapsed / safeDuration);
-                float eased = progress * progress * (3f - 2f * progress);
-
-                CurrentRollOffset = Mathf.Lerp(0f, totalDegrees * direction, eased);
-
-                // Si hi ha PlayerShipController, ell compon CurrentRollOffset sobre el banking/apuntat en directe
-                if (shipController == null)
-                {
-                    targetVisuals.localRotation = standaloneStartRot * Quaternion.Euler(0f, 0f, CurrentRollOffset);
-                }
-
-                yield return null;
-            }
-
+        private void FinishRoll()
+        {
             CurrentRollOffset = 0f;
             if (shipController == null)
             {
+                Transform targetVisuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
                 targetVisuals.localRotation = standaloneStartRot;
             }
-
             if (shieldSpiralVFX != null) shieldSpiralVFX.Stop();
             isRolling = false;
-            rollCoroutine = null;
+            nextRollAllowedTime = Time.time + cooldown;
         }
     }
 }

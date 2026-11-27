@@ -66,9 +66,7 @@ namespace Starfox.Player
 
         private void LaunchBomb()
         {
-            CurrentBombs--;
-            nextBombTime = Time.time + cooldownBetweenBombs;
-            GameEvents.TriggerBombsChanged(CurrentBombs);
+            if (ObjectPool.Instance == null || !ObjectPool.Instance.HasPool(bombPoolKey)) return;
 
             Transform muzzle = hierarchy.CenterMuzzle != null ? hierarchy.CenterMuzzle : transform;
             Vector3 aimTarget = controller != null
@@ -82,10 +80,12 @@ namespace Starfox.Player
             }
             Quaternion rotation = Quaternion.LookRotation(direction.normalized);
 
-            if (ObjectPool.Instance != null)
-            {
-                ObjectPool.Instance.Spawn(bombPoolKey, muzzle.position, rotation);
-            }
+            GameObject bombObj = ObjectPool.Instance.Spawn(bombPoolKey, muzzle.position, rotation);
+            if (bombObj == null) return;
+
+            CurrentBombs--;
+            nextBombTime = Time.time + cooldownBetweenBombs;
+            GameEvents.TriggerBombsChanged(CurrentBombs);
 
             // Game Feel: Contundent retrocés de llançament de bomba
             if (controller != null)

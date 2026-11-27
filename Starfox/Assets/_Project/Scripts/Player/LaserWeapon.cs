@@ -129,7 +129,7 @@ namespace Starfox.Player
             Quaternion rotation = Quaternion.LookRotation(direction.normalized);
 
             GameObject laserObj = null;
-            if (ObjectPool.Instance != null)
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(laserPoolKey))
             {
                 laserObj = ObjectPool.Instance.Spawn(laserPoolKey, muzzle.position, rotation);
             }

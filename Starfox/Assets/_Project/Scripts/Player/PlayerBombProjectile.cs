@@ -29,6 +29,8 @@ namespace Starfox.Player
 
         private float currentLifetime = 0f;
         private bool hasDetonated = false;
+        private TrailRenderer[] cachedTrails;
+        private ParticleSystem[] cachedParticles;
 
         private void Awake()
         {
@@ -42,17 +44,30 @@ namespace Starfox.Player
             {
                 col.isTrigger = true;
             }
+
+            cachedTrails = GetComponentsInChildren<TrailRenderer>(true);
+            cachedParticles = GetComponentsInChildren<ParticleSystem>(true);
         }
 
         private void OnEnable()
         {
             currentLifetime = 0f;
             hasDetonated = false;
+
+            if (cachedTrails != null)
+            {
+                for (int i = 0; i < cachedTrails.Length; i++) cachedTrails[i].Clear();
+            }
+            if (cachedParticles != null)
+            {
+                for (int i = 0; i < cachedParticles.Length; i++) { cachedParticles[i].Clear(true); cachedParticles[i].Play(true); }
+            }
         }
 
         private void Update()
         {
-            if (hasDetonated) return;
+            if (hasDetonated || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             transform.position += transform.forward * (speed * Time.deltaTime);
 
@@ -115,7 +130,10 @@ namespace Starfox.Player
 
             if (explosionSFX != null)
             {
-                AudioSource.PlayClipAtPoint(explosionSFX, transform.position);
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySFXAtPosition(explosionSFX, transform.position);
+                else
+                    AudioSource.PlayClipAtPoint(explosionSFX, transform.position);
             }
 
             CameraShake.TriggerShake(0.35f, 0.45f);
@@ -132,7 +150,7 @@ namespace Starfox.Player
 
         private void ReturnToPool()
         {
-            if (ObjectPool.Instance != null)
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(bombPoolKey))
             {
                 ObjectPool.Instance.Despawn(bombPoolKey, gameObject);
             }

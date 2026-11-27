@@ -30,6 +30,7 @@ namespace Starfox.Player
         [Header("Apuntat amb Ratolí")]
         [Tooltip("Distància per davant de la nau on es projecta el punt de mira.")]
         [SerializeField] private float aimPlaneDistance = 45f;
+        [Range(5f, 75f)]
         [Tooltip("Semi-angle màxim del con d'apuntat frontal en graus.")]
         [SerializeField] private float maxAimAngle = 25f;
 
@@ -102,6 +103,11 @@ namespace Starfox.Player
             currentWingFlex = 0f;
             transform.localPosition = newLocalPosition;
 
+            if (barrelRoll != null)
+            {
+                barrelRoll.CancelRoll();
+            }
+
             Vector3 forward = transform.parent != null ? transform.parent.forward : Vector3.forward;
             currentAimPoint = transform.position + forward * aimPlaneDistance;
             smoothedVisualRotation = Quaternion.identity;
@@ -117,6 +123,13 @@ namespace Starfox.Player
             {
                 if (hierarchy.LeftWing != null) hierarchy.LeftWing.localRotation = leftWingInitialRot;
                 if (hierarchy.RightWing != null) hierarchy.RightWing.localRotation = rightWingInitialRot;
+            }
+
+            // Netejar esteles (TrailRenderer) per evitar línies estirades en teletransportar-se a un checkpoint
+            TrailRenderer[] trails = GetComponentsInChildren<TrailRenderer>(true);
+            for (int i = 0; i < trails.Length; i++)
+            {
+                trails[i].Clear();
             }
         }
 
@@ -236,11 +249,12 @@ namespace Starfox.Player
                 visuals.localRotation = smoothedVisualRotation;
             }
 
-            // 3. Illusion of Life: Acció Secundària a les ales (Wing Flex / Flaps) respectant la rotació inicial
+            // 3. Illusion of Life: Acció Secundària a les ales (Wing Flex / Flaps) independent dels FPS
             if (hierarchy != null)
             {
                 float targetFlex = inputX * maxWingFlexAngle;
-                currentWingFlex = Mathf.Lerp(currentWingFlex, targetFlex, Time.deltaTime * wingFlexSpeed);
+                float flexT = 1f - Mathf.Exp(-wingFlexSpeed * Time.deltaTime);
+                currentWingFlex = Mathf.Lerp(currentWingFlex, targetFlex, flexT);
 
                 if (hierarchy.LeftWing != null)
                 {

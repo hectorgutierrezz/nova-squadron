@@ -49,6 +49,21 @@ namespace Starfox.Player
             unshakenPosition = transform.position;
         }
 
+        private void OnEnable()
+        {
+            GameEvents.OnPlayerRespawned += HandlePlayerRespawned;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnPlayerRespawned -= HandlePlayerRespawned;
+        }
+
+        private void HandlePlayerRespawned(Vector3 respawnPosition)
+        {
+            SnapToTarget();
+        }
+
         private void Start()
         {
             SnapToTarget();
@@ -66,6 +81,7 @@ namespace Starfox.Player
         private void LateUpdate()
         {
             if (railTransform == null || shipTransform == null) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Paused) return;
 
             Vector3 desired = ComputeTargetPosition();
             float tx = 1f - Mathf.Exp(-smoothSpeedX * Time.deltaTime);
