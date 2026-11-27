@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using Starfox.Enemies;
 using Starfox.Core;
+using Starfox.Player;
 
 namespace Starfox.Level
 {
@@ -24,9 +25,14 @@ namespace Starfox.Level
         [SerializeField] private AudioClip destructionSFX;
         [SerializeField] private string explosionPoolKey = "BombExplosionVFX";
 
+        [Header("Optimització i Visibilitat")]
+        [SerializeField] private float driftActivationDistance = 160f;
+        [SerializeField] private float despawnDistanceBehindRail = 35f;
+
         private float currentHealth;
         private bool isDestroyed = false;
         private Collider col;
+        private RailMover cachedRail;
         private Vector3 initialPosition;
         private Quaternion initialRotation;
         private Vector3 initialScale = Vector3.one;
@@ -43,6 +49,11 @@ namespace Starfox.Level
             col = GetComponent<Collider>();
             currentHealth = maxHealth;
             tumbleAxis = tumbleAxis.sqrMagnitude > 0.001f ? tumbleAxis.normalized : Vector3.up;
+        }
+
+        private void Start()
+        {
+            cachedRail = FindAnyObjectByType<RailMover>();
         }
 
         private void CacheInitialTransformIfNeeded()
@@ -71,23 +82,45 @@ namespace Starfox.Level
 
         private void Update()
         {
-            if (isDestroyed) return;
+            if (isDestroyed || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Rotació lliure 3D
-            transform.Rotate(tumbleAxis, tumbleSpeed * Time.deltaTime, Space.Self);
+            if (cachedRail == null) cachedRail = FindAnyObjectByType<RailMover>();
+            if (cachedRail != null)
+            {
+                float deltaZ = transform.position.z - cachedRail.transform.position.z;
+                if (deltaZ < -despawnDistanceBehindRail)
+                {
+                    gameObject.SetActive(false);
+                    return;
+                }
 
-            // Deriva espacial
-            if (driftVelocity != Vector3.zero)
+                // Només aplicar deriva lateral quan el jugador és a prop perquè l'asteroide no escapi abans d'hora
+                if (driftVelocity != Vector3.zero && deltaZ <= driftActivationDistance)
+                {
+                    transform.position += driftVelocity * Time.deltaTime;
+                }
+            }
+            else if (driftVelocity != Vector3.zero)
             {
                 transform.position += driftVelocity * Time.deltaTime;
             }
+
+            // Rotació lliure 3D
+            transform.Rotate(tumbleAxis, tumbleSpeed * Time.deltaTime, Space.Self);
+        }
+
+        protected override void HandlePlayerContact(GameObject target)
+        {
+            if (isDestroyed) return;
+            base.HandlePlayerContact(target);
         }
 
         public void TakeDamage(float amount)
         {
-            if (!isDestructible || isDestroyed) return;
+            if (!isDestructible || isDestroyed || amount <= 0f) return;
 
-            currentHealth -= amount;
+            currentHealth = Mathf.Max(0f, currentHealth - amount);
 
             if (currentHealth <= 0f)
             {
@@ -101,20 +134,23 @@ namespace Starfox.Level
             isDestroyed = true;
             if (col != null) col.enabled = false;
 
-            // Efectes de destrucció (roques / pols / explosió)
-            if (destructionVFX != null)
+            // Prioritzar VFX pooled perquè l'escalat a 0 no encongeixi les partícules
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(explosionPoolKey))
+            {
+                ObjectPool.Instance.Spawn(explosionPoolKey, transform.position, Quaternion.identity);
+            }
+            else if (destructionVFX != null)
             {
                 destructionVFX.transform.position = transform.position;
                 destructionVFX.Play();
             }
-            else if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(explosionPoolKey))
-            {
-                ObjectPool.Instance.Spawn(explosionPoolKey, transform.position, Quaternion.identity);
-            }
 
             if (destructionSFX != null)
             {
-                AudioSource.PlayClipAtPoint(destructionSFX, transform.position);
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySFXAtPosition(destructionSFX, transform.position);
+                else
+                    AudioSource.PlayClipAtPoint(destructionSFX, transform.position);
             }
 
             // Desactivació no instantània amb escalat ràpid

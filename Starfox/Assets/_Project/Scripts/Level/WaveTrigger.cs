@@ -49,6 +49,7 @@ namespace Starfox.Level
 
         public float TriggerZ => triggerZ;
         public bool HasTriggered => hasTriggered;
+        public GameObject PreplacedWaveRoot => preplacedWaveRoot;
 
         private void Awake()
         {
@@ -79,7 +80,8 @@ namespace Starfox.Level
 
         private void Update()
         {
-            if (hasTriggered) return;
+            if (hasTriggered || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
             if (railMover == null) return;
 
             float currentZ = railMover.transform.position.z;
@@ -129,7 +131,10 @@ namespace Starfox.Level
 
         private void SpawnEntry(WaveSpawnEntry entry)
         {
-            Vector3 spawnPos = transform.position + entry.spawnOffset;
+            Vector3 anchor = Mathf.Abs(transform.position.z - triggerZ) > 1f
+                ? new Vector3(transform.position.x, transform.position.y, triggerZ)
+                : transform.position;
+            Vector3 spawnPos = anchor + entry.spawnOffset;
             GameObject instance = Instantiate(entry.prefab, spawnPos, entry.prefab.transform.rotation);
             spawnedInstances.Add(instance);
         }
@@ -185,6 +190,12 @@ namespace Starfox.Level
                 for (int i = 0; i < asteroids.Length; i++)
                 {
                     asteroids[i].ResetObstacle();
+                }
+
+                var laserGates = preplacedWaveRoot.GetComponentsInChildren<LaserGateObstacle>(true);
+                for (int i = 0; i < laserGates.Length; i++)
+                {
+                    laserGates[i].ResetObstacle();
                 }
 
                 var obstacles = preplacedWaveRoot.GetComponentsInChildren<BuildingObstacle>(true);

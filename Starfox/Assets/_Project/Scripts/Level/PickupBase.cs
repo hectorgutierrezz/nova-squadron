@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using Starfox.Core;
 using Starfox.Player;
 
 namespace Starfox.Level
@@ -22,6 +23,7 @@ namespace Starfox.Level
         [SerializeField] private float absorptionDuration = 0.25f;
 
         private Collider triggerCollider;
+        private RailMover cachedRail;
         private bool isCollected = false;
         private Vector3 startPos;
         private Vector3 initialPosition;
@@ -29,6 +31,8 @@ namespace Starfox.Level
         private Vector3 initialScale = Vector3.one;
         private bool hasCachedInitialTransform = false;
         private float seed;
+
+        private const float DespawnDistanceBehindRail = 35f;
 
         /// <summary>
         /// Cert si aquest objecte ha estat dropejat dinàmicament per un enemic (per netejar-lo en fer respawn).
@@ -55,6 +59,7 @@ namespace Starfox.Level
         protected virtual void Start()
         {
             startPos = initialPosition;
+            cachedRail = FindAnyObjectByType<RailMover>();
         }
 
         /// <summary>
@@ -77,7 +82,17 @@ namespace Starfox.Level
 
         protected virtual void Update()
         {
-            if (isCollected) return;
+            if (isCollected || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
+            // Culling per Z quan l'ítem queda enrere de la càmera
+            if (cachedRail == null) cachedRail = FindAnyObjectByType<RailMover>();
+            if (cachedRail != null && transform.position.z < cachedRail.transform.position.z - DespawnDistanceBehindRail)
+            {
+                if (IsRuntimeDrop) Destroy(gameObject);
+                else gameObject.SetActive(false);
+                return;
+            }
 
             // Rotació contínua sobre l'eix Y
             transform.Rotate(Vector3.up, rotationSpeed * Time.deltaTime, Space.World);
@@ -90,13 +105,17 @@ namespace Starfox.Level
         private void OnTriggerEnter(Collider other)
         {
             if (isCollected) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Verificar si qui el recull és la nau del jugador
+            // Verificar si qui el recull és la nau del jugador VIVA
             PlayerShipController ship = other.GetComponent<PlayerShipController>();
             if (ship == null) ship = other.GetComponentInParent<PlayerShipController>();
 
             if (ship != null)
             {
+                var health = ship.GetComponent<PlayerHealthShield>();
+                if (health != null && health.IsDead) return;
+
                 isCollected = true;
                 if (triggerCollider != null) triggerCollider.enabled = false;
 
@@ -105,7 +124,13 @@ namespace Starfox.Level
 
                 // Feedback visual i sonor
                 if (collectVFX != null) collectVFX.Play();
-                if (collectSFX != null) AudioSource.PlayClipAtPoint(collectSFX, transform.position);
+                if (collectSFX != null)
+                {
+                    if (AudioManager.Instance != null)
+                        AudioManager.Instance.PlaySFXAtPosition(collectSFX, transform.position);
+                    else
+                        AudioSource.PlayClipAtPoint(collectSFX, transform.position);
+                }
 
                 // Animació d'absorció (contracció / atracció ràpida cap a la nau)
                 StartCoroutine(AbsorbRoutine(ship.transform));
@@ -120,25 +145,33 @@ namespace Starfox.Level
         private IEnumerator AbsorbRoutine(Transform playerTransform)
         {
             float elapsed = 0f;
-            Vector3 initialScale = transform.localScale;
-            Vector3 initialPos = transform.position;
+            float safeDuration = Mathf.Max(0.05f, absorptionDuration);
+            Vector3 startScale = transform.localScale;
+            Vector3 startPosition = transform.position;
 
-            while (elapsed < absorptionDuration)
+            while (elapsed < safeDuration)
             {
                 elapsed += Time.deltaTime;
-                float progress = elapsed / absorptionDuration;
+                float progress = Mathf.Clamp01(elapsed / safeDuration);
 
                 // Atracció ràpida cap a la nau i escala a zero
                 if (playerTransform != null)
                 {
-                    transform.position = Vector3.Lerp(initialPos, playerTransform.position, progress);
+                    transform.position = Vector3.Lerp(startPosition, playerTransform.position, progress);
                 }
-                transform.localScale = Vector3.Lerp(initialScale, Vector3.zero, progress);
+                transform.localScale = Vector3.Lerp(startScale, Vector3.zero, progress);
 
                 yield return null;
             }
 
-            gameObject.SetActive(false);
+            if (IsRuntimeDrop)
+            {
+                Destroy(gameObject);
+            }
+            else
+            {
+                gameObject.SetActive(false);
+            }
         }
     }
 }

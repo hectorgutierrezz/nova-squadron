@@ -88,10 +88,13 @@ namespace Starfox.Level
         {
             get
             {
-                if (railMover == null) return 0f;
+                if (railMover == null || bossArenaZ <= 0f) return 0f;
                 return Mathf.Clamp01(railMover.transform.position.z / bossArenaZ);
             }
         }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
 
         private void Awake()
         {
@@ -103,7 +106,7 @@ namespace Starfox.Level
             Instance = this;
 
             if (railMover == null) railMover = FindAnyObjectByType<RailMover>();
-            if (bossController == null) bossController = FindAnyObjectByType<BossController>();
+            if (bossController == null) bossController = FindAnyObjectByType<BossController>(FindObjectsInactive.Include);
 
             if (railMover != null)
             {
@@ -118,6 +121,7 @@ namespace Starfox.Level
 
         private void OnEnable()
         {
+            if (Instance != this) return;
             GameEvents.OnPlayerRespawned += HandlePlayerRespawned;
             GameEvents.OnCheckpointReached += HandleCheckpointReached;
             GameEvents.OnBossDefeated += HandleBossDefeated;
@@ -125,6 +129,7 @@ namespace Starfox.Level
 
         private void OnDisable()
         {
+            if (Instance != this) return;
             GameEvents.OnPlayerRespawned -= HandlePlayerRespawned;
             GameEvents.OnCheckpointReached -= HandleCheckpointReached;
             GameEvents.OnBossDefeated -= HandleBossDefeated;
@@ -180,6 +185,12 @@ namespace Starfox.Level
         {
             isBossArenaReached = true;
 
+            // Garantir que el checkpoint 3 queda registrat en arribar a l'arena del Boss
+            if (GameManager.Instance != null && GameManager.Instance.CurrentCheckpointIndex < 3)
+            {
+                GameManager.Instance.SetCheckpointIndex(3);
+            }
+
             // Aturar l'avanç continu en Z del raïl (la nau manté moviment lliure X/Y amb WASD)
             if (railMover != null)
             {
@@ -187,24 +198,37 @@ namespace Starfox.Level
                 railMover.TeleportToZ(bossArenaZ);
             }
 
-            // Activar el Boss si està present
+            // Activar el Boss fins i tot si estava inactiu
             if (bossController == null)
             {
-                bossController = FindAnyObjectByType<BossController>();
+                bossController = FindAnyObjectByType<BossController>(FindObjectsInactive.Include);
             }
 
             if (bossController != null)
             {
+                if (!bossController.gameObject.activeSelf) bossController.gameObject.SetActive(true);
                 bossController.ActivateBoss();
             }
         }
 
         private void HandlePlayerRespawned(Vector3 respawnPos)
         {
+            if (respawnPos.z <= 1f)
+            {
+                levelElapsedTime = 0f;
+            }
+
+            if (bossController == null)
+            {
+                bossController = FindAnyObjectByType<BossController>(FindObjectsInactive.Include);
+            }
             if (bossController != null)
             {
                 bossController.ResetBoss();
             }
+
+            // Restablir entitats independents (fora de WaveTrigger.preplacedWaveRoot) per davant de respawnPos.z
+            ResetStandaloneEntitiesAhead(respawnPos.z);
 
             if (respawnPos.z < bossArenaZ)
             {
@@ -220,6 +244,60 @@ namespace Starfox.Level
                 ReachBossArena();
             }
             UpdateCurrentSegment();
+        }
+
+        private void ResetStandaloneEntitiesAhead(float minZ)
+        {
+            var waveRoots = new HashSet<Transform>();
+            WaveTrigger[] waves = FindObjectsByType<WaveTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < waves.Length; i++)
+            {
+                if (waves[i].PreplacedWaveRoot != null) waveRoots.Add(waves[i].PreplacedWaveRoot.transform);
+            }
+
+            bool IsManagedByWave(Transform t)
+            {
+                foreach (var root in waveRoots)
+                {
+                    if (t == root || t.IsChildOf(root)) return true;
+                }
+                return false;
+            }
+
+            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < pickups.Length; i++)
+            {
+                if (!pickups[i].IsRuntimeDrop && !IsManagedByWave(pickups[i].transform) && pickups[i].transform.position.z >= minZ - 5f)
+                    pickups[i].ResetPickup();
+            }
+
+            AsteroidObstacle[] asteroids = FindObjectsByType<AsteroidObstacle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < asteroids.Length; i++)
+            {
+                if (!IsManagedByWave(asteroids[i].transform) && asteroids[i].transform.position.z >= minZ - 5f)
+                    asteroids[i].ResetObstacle();
+            }
+
+            LaserGateObstacle[] gates = FindObjectsByType<LaserGateObstacle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < gates.Length; i++)
+            {
+                if (!IsManagedByWave(gates[i].transform) && gates[i].transform.position.z >= minZ - 5f)
+                    gates[i].ResetObstacle();
+            }
+
+            BuildingObstacle[] buildings = FindObjectsByType<BuildingObstacle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < buildings.Length; i++)
+            {
+                if (!IsManagedByWave(buildings[i].transform) && buildings[i].transform.position.z >= minZ - 5f)
+                    buildings[i].ResetObstacle();
+            }
+
+            EnemyBase[] enemies = FindObjectsByType<EnemyBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                if (!IsManagedByWave(enemies[i].transform) && enemies[i].transform.position.z >= minZ - 5f)
+                    enemies[i].ResetEnemy();
+            }
         }
 
         private void HandleCheckpointReached(int index)

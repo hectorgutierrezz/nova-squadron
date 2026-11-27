@@ -1,4 +1,5 @@
 using UnityEngine;
+using Starfox.Core;
 using Starfox.Player;
 
 namespace Starfox.Level
@@ -17,8 +18,8 @@ namespace Starfox.Level
 
         protected virtual void Awake()
         {
-            // Assegurar tag Obstacle per a les físiques
-            if (gameObject.tag != "Obstacle")
+            // Assegurar tag Obstacle sense assignacions de string
+            if (!gameObject.CompareTag("Obstacle"))
             {
                 gameObject.tag = "Obstacle";
             }
@@ -36,16 +37,24 @@ namespace Starfox.Level
 
         protected virtual void HandlePlayerContact(GameObject target)
         {
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             var health = target.GetComponent<PlayerHealthShield>();
             if (health == null) health = target.GetComponentInParent<PlayerHealthShield>();
 
-            if (health != null && !health.IsDead)
+            if (health != null && !health.IsDead && !health.IsInvulnerable)
             {
                 // Dany sòlid: el Barrel Roll no immunitza
                 health.TakeDamage(collisionDamage, isSolidCollision: true);
 
                 if (collisionSparksVFX != null) collisionSparksVFX.Play();
-                if (collisionSFX != null) AudioSource.PlayClipAtPoint(collisionSFX, transform.position);
+                if (collisionSFX != null)
+                {
+                    if (AudioManager.Instance != null)
+                        AudioManager.Instance.PlaySFXAtPosition(collisionSFX, transform.position);
+                    else
+                        AudioSource.PlayClipAtPoint(collisionSFX, transform.position);
+                }
             }
         }
     }

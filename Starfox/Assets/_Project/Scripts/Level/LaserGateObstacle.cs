@@ -25,22 +25,47 @@ namespace Starfox.Level
 
         private Coroutine cycleCoroutine;
         private bool isBeamActive = true;
+        private Collider rootCollider;
+        private WaitForSeconds waitActive;
+        private WaitForSeconds waitInactive;
+        private WaitForSeconds waitBlink;
 
         protected override void Awake()
         {
             base.Awake();
+
+            // Rigidbody cinemàtic a l'arrel perquè les col·lisions d'un laserBeamCollider fill es propaguin a ObstacleBase
+            if (!TryGetComponent<Rigidbody>(out var rb))
+            {
+                rb = gameObject.AddComponent<Rigidbody>();
+            }
+            rb.isKinematic = true;
+            rb.useGravity = false;
+
+            rootCollider = GetComponent<Collider>();
             if (laserBeamCollider == null && laserBeamVisual != null)
             {
                 laserBeamCollider = laserBeamVisual.GetComponent<Collider>();
             }
             if (laserBeamCollider == null)
             {
-                laserBeamCollider = GetComponent<Collider>();
+                laserBeamCollider = rootCollider;
             }
+
+            if (beamAudioSource != null && beamActiveLoopSFX != null)
+            {
+                beamAudioSource.clip = beamActiveLoopSFX;
+                beamAudioSource.loop = true;
+            }
+
+            waitActive = new WaitForSeconds(Mathf.Max(0.1f, activeDuration));
+            waitInactive = new WaitForSeconds(Mathf.Max(0f, inactiveDuration - warningDuration));
+            waitBlink = new WaitForSeconds(0.1f);
         }
 
         private void OnEnable()
         {
+            if (cycleCoroutine != null) StopCoroutine(cycleCoroutine);
             cycleCoroutine = StartCoroutine(LaserCycleRoutine());
         }
 
@@ -51,6 +76,27 @@ namespace Starfox.Level
                 StopCoroutine(cycleCoroutine);
                 cycleCoroutine = null;
             }
+            if (warningParticles != null) warningParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (beamAudioSource != null && beamAudioSource.isPlaying) beamAudioSource.Stop();
+            isBeamActive = false;
+        }
+
+        public void ResetObstacle()
+        {
+            if (cycleCoroutine != null)
+            {
+                StopCoroutine(cycleCoroutine);
+                cycleCoroutine = null;
+            }
+            if (warningParticles != null) warningParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (beamAudioSource != null && beamAudioSource.isPlaying) beamAudioSource.Stop();
+
+            SetBeamState(true);
+            gameObject.SetActive(true);
+            if (isActiveAndEnabled)
+            {
+                cycleCoroutine = StartCoroutine(LaserCycleRoutine());
+            }
         }
 
         private IEnumerator LaserCycleRoutine()
@@ -59,11 +105,11 @@ namespace Starfox.Level
             {
                 // 1. Estat Actiu: el làser danya en xocar
                 SetBeamState(true);
-                yield return new WaitForSeconds(activeDuration);
+                yield return waitActive;
 
                 // 2. Estat Inactiu: pas lliure
                 SetBeamState(false);
-                yield return new WaitForSeconds(Mathf.Max(0f, inactiveDuration - warningDuration));
+                yield return waitInactive;
 
                 // 3. Telegrafia d'avís abans de reactivar (parpelleig / partícules)
                 if (warningParticles != null) warningParticles.Play();
@@ -75,8 +121,11 @@ namespace Starfox.Level
                 {
                     warnElapsed += 0.1f;
                     blink = !blink;
-                    if (laserBeamVisual != null) laserBeamVisual.SetActive(blink);
-                    yield return new WaitForSeconds(0.1f);
+                    if (laserBeamVisual != null && laserBeamVisual != gameObject)
+                    {
+                        laserBeamVisual.SetActive(blink);
+                    }
+                    yield return waitBlink;
                 }
             }
         }
@@ -84,13 +133,30 @@ namespace Starfox.Level
         private void SetBeamState(bool active)
         {
             isBeamActive = active;
-            if (laserBeamVisual != null) laserBeamVisual.SetActive(active);
+            if (laserBeamVisual != null && laserBeamVisual != gameObject)
+            {
+                laserBeamVisual.SetActive(active);
+            }
+
             if (laserBeamCollider != null) laserBeamCollider.enabled = active;
+            // Desactivar també el collider arrel si és distint del fill per evitar bloquejar trets amb la porta apagada
+            if (rootCollider != null && rootCollider != laserBeamCollider)
+            {
+                rootCollider.enabled = active;
+            }
 
             if (beamAudioSource != null && beamActiveLoopSFX != null)
             {
-                if (active && !beamAudioSource.isPlaying) beamAudioSource.Play();
-                else if (!active && beamAudioSource.isPlaying) beamAudioSource.Stop();
+                if (active)
+                {
+                    if (beamAudioSource.clip != beamActiveLoopSFX) beamAudioSource.clip = beamActiveLoopSFX;
+                    beamAudioSource.loop = true;
+                    beamAudioSource.Play();
+                }
+                else
+                {
+                    beamAudioSource.Stop();
+                }
             }
         }
 
