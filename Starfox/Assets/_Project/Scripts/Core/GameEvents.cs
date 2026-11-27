@@ -20,6 +20,7 @@ namespace Starfox.Core
         // Cicle de vida del jugador
         public static event Action OnPlayerDamaged;
         public static event Action OnPlayerDied;
+        public static event Action<int> OnRespawnRequested;       // índex de checkpoint per reaparèixer
         public static event Action<Vector3> OnPlayerRespawned;
 
         // Progrés i checkpoints
@@ -37,6 +38,7 @@ namespace Starfox.Core
         
         public static void TriggerPlayerDamaged() => OnPlayerDamaged?.Invoke();
         public static void TriggerPlayerDied() => OnPlayerDied?.Invoke();
+        public static void TriggerRespawnRequested(int checkpointIndex) => OnRespawnRequested?.Invoke(checkpointIndex);
         public static void TriggerPlayerRespawned(Vector3 position) => OnPlayerRespawned?.Invoke(position);
 
         public static void TriggerCheckpointReached(int index) => OnCheckpointReached?.Invoke(index);
@@ -58,6 +60,7 @@ namespace Starfox.Core
 
             OnPlayerDamaged = null;
             OnPlayerDied = null;
+            OnRespawnRequested = null;
             OnPlayerRespawned = null;
 
             OnCheckpointReached = null;

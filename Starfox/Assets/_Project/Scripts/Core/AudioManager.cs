@@ -41,6 +41,7 @@ namespace Starfox.Core
         private AudioSource bgmSourceA;
         private AudioSource bgmSourceB;
         private AudioSource sfxSource;
+        private AudioSource uiSource;
         private AudioSource alarmSource;
 
         private bool isUsingSourceA = true;
@@ -52,10 +53,16 @@ namespace Starfox.Core
         private float sfxVolume = 1f;
         private float lastShieldAmount = 100f;
         private int lastBombsCount = 3;
+        private int lastLaserLevel = 1;
+        private bool suppressResourceSFXNextSync = true;
+        private bool alarmWasCriticalBeforePause = false;
 
         public float MasterVolume => masterVolume;
         public float MusicVolume => musicVolume;
         public float SFXVolume => sfxVolume;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
 
         private void Awake()
         {
@@ -69,6 +76,14 @@ namespace Starfox.Core
             DontDestroyOnLoad(gameObject);
 
             InitializeAudioSources();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
 
         private void InitializeAudioSources()
@@ -90,6 +105,12 @@ namespace Starfox.Core
             sfxSource.playOnAwake = false;
             sfxSource.outputAudioMixerGroup = sfxGroup;
 
+            // Canal dedicat a UI (utilitza uiGroup si està assignat, o sfxGroup com a fallback)
+            uiSource = gameObject.AddComponent<AudioSource>();
+            uiSource.loop = false;
+            uiSource.playOnAwake = false;
+            uiSource.outputAudioMixerGroup = uiGroup != null ? uiGroup : sfxGroup;
+
             // Canal dedicat a l'alarma d'escut baix
             alarmSource = gameObject.AddComponent<AudioSource>();
             alarmSource.loop = true;
@@ -100,6 +121,7 @@ namespace Starfox.Core
 
         private void OnEnable()
         {
+            if (Instance != this) return;
             GameEvents.OnGameStateChanged += HandleGameStateChanged;
             GameEvents.OnBossSpawned += HandleBossSpawned;
             GameEvents.OnBossDefeated += HandleBossDefeated;
@@ -108,10 +130,12 @@ namespace Starfox.Core
             GameEvents.OnLaserLevelChanged += HandleLaserLevelChanged;
             GameEvents.OnBombsChanged += HandleBombsChanged;
             GameEvents.OnPlayerDied += HandlePlayerDied;
+            GameEvents.OnPlayerRespawned += HandlePlayerRespawned;
         }
 
         private void OnDisable()
         {
+            if (Instance != this) return;
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
             GameEvents.OnBossSpawned -= HandleBossSpawned;
             GameEvents.OnBossDefeated -= HandleBossDefeated;
@@ -120,6 +144,7 @@ namespace Starfox.Core
             GameEvents.OnLaserLevelChanged -= HandleLaserLevelChanged;
             GameEvents.OnBombsChanged -= HandleBombsChanged;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
+            GameEvents.OnPlayerRespawned -= HandlePlayerRespawned;
         }
 
         private void Start()
@@ -156,15 +181,32 @@ namespace Starfox.Core
             isUsingSourceA = !isUsingSourceA;
         }
 
+        private float EffectiveMusicSourceVolume => (audioMixer != null && musicGroup != null) ? 1f : musicVolume;
+        private float EffectiveSFXVolumeScale => (audioMixer != null && sfxGroup != null) ? 1f : sfxVolume;
+
         public void StopBGM(float fadeDuration = 1.0f)
         {
             if (bgmCrossfadeCoroutine != null)
             {
                 StopCoroutine(bgmCrossfadeCoroutine);
+                bgmCrossfadeCoroutine = null;
             }
 
             AudioSource activeSource = isUsingSourceA ? bgmSourceA : bgmSourceB;
-            bgmCrossfadeCoroutine = StartCoroutine(FadeOutRoutine(activeSource, fadeDuration));
+            AudioSource inactiveSource = isUsingSourceA ? bgmSourceB : bgmSourceA;
+
+            // Aturar immediatament la font inactiva per no deixar pistes òrfenes si s'interromp un crossfade
+            if (inactiveSource != null && inactiveSource.isPlaying)
+            {
+                inactiveSource.Stop();
+                inactiveSource.volume = 0f;
+                inactiveSource.clip = null;
+            }
+
+            if (activeSource != null)
+            {
+                bgmCrossfadeCoroutine = StartCoroutine(FadeOutRoutine(activeSource, fadeDuration));
+            }
         }
 
         private IEnumerator CrossfadeRoutine(AudioSource fromSource, AudioSource toSource, AudioClip newClip, bool loop, float duration)
@@ -174,40 +216,43 @@ namespace Starfox.Core
             toSource.volume = 0f;
             toSource.Play();
 
+            float safeDuration = Mathf.Max(0.01f, duration);
             float timer = 0f;
             float startVolume = fromSource.volume;
-            float targetVolume = musicVolume;
 
-            while (timer < duration)
+            while (timer < safeDuration)
             {
                 timer += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(timer / duration);
+                float t = Mathf.Clamp01(timer / safeDuration);
 
                 fromSource.volume = Mathf.Lerp(startVolume, 0f, t);
-                toSource.volume = Mathf.Lerp(0f, targetVolume, t);
+                toSource.volume = Mathf.Lerp(0f, EffectiveMusicSourceVolume, t);
                 yield return null;
             }
 
             fromSource.Stop();
             fromSource.volume = 0f;
-            toSource.volume = targetVolume;
+            fromSource.clip = null;
+            toSource.volume = EffectiveMusicSourceVolume;
             bgmCrossfadeCoroutine = null;
         }
 
         private IEnumerator FadeOutRoutine(AudioSource source, float duration)
         {
             float startVolume = source.volume;
+            float safeDuration = Mathf.Max(0.01f, duration);
             float timer = 0f;
 
-            while (timer < duration)
+            while (timer < safeDuration)
             {
                 timer += Time.unscaledDeltaTime;
-                source.volume = Mathf.Lerp(startVolume, 0f, timer / duration);
+                source.volume = Mathf.Lerp(startVolume, 0f, Mathf.Clamp01(timer / safeDuration));
                 yield return null;
             }
 
             source.Stop();
             source.volume = 0f;
+            source.clip = null;
             bgmCrossfadeCoroutine = null;
         }
         #endregion
@@ -220,32 +265,52 @@ namespace Starfox.Core
         {
             if (clip == null || sfxSource == null) return;
 
-            sfxSource.pitch = pitch;
-            sfxSource.PlayOneShot(clip, volumeScale * sfxVolume);
+            if (Mathf.Approximately(pitch, 1f))
+            {
+                sfxSource.pitch = 1f;
+                sfxSource.PlayOneShot(clip, volumeScale * EffectiveSFXVolumeScale);
+            }
+            else
+            {
+                // Font temporal per no alterar el pitch d'altres SFX reproduint-se simultàniament
+                GameObject tempObj = new GameObject("TempSFX");
+                AudioSource tempSource = tempObj.AddComponent<AudioSource>();
+                tempSource.outputAudioMixerGroup = sfxGroup;
+                tempSource.pitch = pitch;
+                tempSource.spatialBlend = 0f;
+                tempSource.PlayOneShot(clip, volumeScale * EffectiveSFXVolumeScale);
+                Destroy(tempObj, (clip.length / Mathf.Max(0.1f, Mathf.Abs(pitch))) + 0.1f);
+            }
         }
 
         /// <summary>
-        /// Reprodueix un so 3D a una posició mundial determinada.
+        /// Reprodueix un so 3D a una posició mundial passant per l'AudioMixer (sfxGroup).
         /// </summary>
         public void PlaySFXAtPosition(AudioClip clip, Vector3 position, float volumeScale = 1.0f)
         {
             if (clip == null) return;
-            AudioSource.PlayClipAtPoint(clip, position, volumeScale * sfxVolume);
+            GameObject tempObj = new GameObject("TempSFX3D");
+            tempObj.transform.position = position;
+            AudioSource tempSource = tempObj.AddComponent<AudioSource>();
+            tempSource.outputAudioMixerGroup = sfxGroup;
+            tempSource.spatialBlend = 0.7f;
+            tempSource.PlayOneShot(clip, volumeScale * EffectiveSFXVolumeScale);
+            Destroy(tempObj, clip.length + 0.1f);
         }
 
         public void PlayButtonClick()
         {
-            if (buttonClickSFX != null)
+            if (buttonClickSFX != null && uiSource != null)
             {
-                PlaySFX(buttonClickSFX, 0.9f);
+                uiSource.PlayOneShot(buttonClickSFX, 0.9f * EffectiveSFXVolumeScale);
             }
         }
 
         public void PlayButtonHover()
         {
-            if (buttonHoverSFX != null)
+            if (buttonHoverSFX != null && uiSource != null)
             {
-                PlaySFX(buttonHoverSFX, 0.5f);
+                uiSource.PlayOneShot(buttonHoverSFX, 0.5f * EffectiveSFXVolumeScale);
             }
         }
         #endregion
@@ -254,8 +319,15 @@ namespace Starfox.Core
         public void SetMasterVolume(float volume01)
         {
             masterVolume = Mathf.Clamp01(volume01);
-            ApplyMixerVolume("MasterVolume", masterVolume);
-            AudioListener.volume = masterVolume;
+            if (audioMixer != null)
+            {
+                ApplyMixerVolume("MasterVolume", masterVolume);
+                AudioListener.volume = 1f;
+            }
+            else
+            {
+                AudioListener.volume = masterVolume;
+            }
         }
 
         public void SetMusicVolume(float volume01)
@@ -266,7 +338,7 @@ namespace Starfox.Core
             AudioSource activeSource = isUsingSourceA ? bgmSourceA : bgmSourceB;
             if (activeSource != null && activeSource.isPlaying && bgmCrossfadeCoroutine == null)
             {
-                activeSource.volume = musicVolume;
+                activeSource.volume = EffectiveMusicSourceVolume;
             }
         }
 
@@ -274,6 +346,11 @@ namespace Starfox.Core
         {
             sfxVolume = Mathf.Clamp01(volume01);
             ApplyMixerVolume("SFXVolume", sfxVolume);
+
+            if (alarmSource != null && alarmSource.isPlaying)
+            {
+                alarmSource.volume = EffectiveSFXVolumeScale * 0.7f;
+            }
         }
 
         private void ApplyMixerVolume(string exposedParam, float normalized01)
@@ -289,23 +366,32 @@ namespace Starfox.Core
         #region Resposta a Esdeveniments de Joc
         private void HandleGameStateChanged(GameState state)
         {
+            if (bgmSourceA == null || bgmSourceB == null) return;
+
             switch (state)
             {
                 case GameState.MainMenu:
+                    alarmWasCriticalBeforePause = false;
+                    suppressResourceSFXNextSync = true;
                     PlayBGM(menuMusic, true, 1.2f);
                     StopAlarm();
                     break;
 
                 case GameState.Playing:
-                    // Si no s'està reproduint la música de nivell o boss, engega la de nivell
                     AudioSource active = isUsingSourceA ? bgmSourceA : bgmSourceB;
-                    if (active.clip != levelMusic && active.clip != bossMusic)
+                    if (!active.isPlaying || (active.clip != levelMusic && active.clip != bossMusic))
                     {
                         PlayBGM(levelMusic, true, 1.0f);
+                    }
+                    if (alarmWasCriticalBeforePause)
+                    {
+                        alarmWasCriticalBeforePause = false;
+                        StartAlarm();
                     }
                     break;
 
                 case GameState.Victory:
+                    alarmWasCriticalBeforePause = false;
                     StopAlarm();
                     if (victoryMusic != null)
                     {
@@ -314,6 +400,8 @@ namespace Starfox.Core
                     break;
 
                 case GameState.GameOver:
+                    alarmWasCriticalBeforePause = false;
+                    suppressResourceSFXNextSync = true;
                     StopAlarm();
                     if (gameOverMusic != null)
                     {
@@ -326,8 +414,26 @@ namespace Starfox.Core
                     break;
 
                 case GameState.Paused:
-                    // Es manté la música o es pot filtrar amb l'AudioMixer
+                    alarmWasCriticalBeforePause = alarmSource != null && alarmSource.isPlaying;
+                    StopAlarm();
                     break;
+            }
+        }
+
+        private void HandlePlayerRespawned(Vector3 respawnPosition)
+        {
+            suppressResourceSFXNextSync = true;
+            StopAlarm();
+
+            // Si reapareixem fora de l'arena del Boss (p. ex. tecla 0/1/2), restaurar música de nivell
+            if (levelMusic != null && bgmSourceA != null && bgmSourceB != null)
+            {
+                AudioSource active = isUsingSourceA ? bgmSourceA : bgmSourceB;
+                bool isBossArena = CheckpointManager.Instance != null && respawnPosition.z >= CheckpointManager.Instance.GetCheckpointZ(3) - 10f;
+                if (!isBossArena && active.clip == bossMusic)
+                {
+                    PlayBGM(levelMusic, true, 1.0f);
+                }
             }
         }
 
@@ -353,14 +459,15 @@ namespace Starfox.Core
 
         private void HandleShieldChanged(float current, float max)
         {
-            if (current > lastShieldAmount && shieldRestoreSFX != null)
+            if (!suppressResourceSFXNextSync && current > lastShieldAmount && shieldRestoreSFX != null)
             {
                 PlaySFX(shieldRestoreSFX, 0.9f);
             }
             lastShieldAmount = current;
+            if (current >= max) suppressResourceSFXNextSync = false;
 
             float ratio = max > 0f ? current / max : 0f;
-            bool isCritical = ratio > 0f && ratio <= 0.25f;
+            bool isCritical = ratio > 0f && ratio <= 0.25f && (GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing);
 
             if (isCritical)
             {
@@ -378,7 +485,7 @@ namespace Starfox.Core
             if (!alarmSource.isPlaying)
             {
                 alarmSource.clip = lowShieldAlarmSFX;
-                alarmSource.volume = sfxVolume * 0.7f;
+                alarmSource.volume = EffectiveSFXVolumeScale * 0.7f;
                 alarmSource.Play();
             }
         }
@@ -401,15 +508,16 @@ namespace Starfox.Core
 
         private void HandleLaserLevelChanged(int level)
         {
-            if (upgradePickupSFX != null && level > 1)
+            if (upgradePickupSFX != null && level > lastLaserLevel)
             {
                 PlaySFX(upgradePickupSFX, 0.9f);
             }
+            lastLaserLevel = level;
         }
 
         private void HandleBombsChanged(int bombs)
         {
-            if (bombs > lastBombsCount && bombPickupSFX != null)
+            if (!suppressResourceSFXNextSync && bombs > lastBombsCount && bombPickupSFX != null)
             {
                 PlaySFX(bombPickupSFX, 0.9f);
             }

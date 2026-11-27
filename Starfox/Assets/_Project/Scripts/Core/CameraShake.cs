@@ -15,15 +15,20 @@ namespace Starfox.Core
         [Header("Configuració")]
         [SerializeField] private float defaultDamageDuration = 0.3f;
         [SerializeField] private float defaultDamageMagnitude = 0.35f;
+        [SerializeField] private float noiseFrequency = 28f;
 
         private float shakeDurationRemaining = 0f;
         private float shakeTotalDuration = 0f;
         private float shakeMagnitude = 0f;
+        private float noiseTime = 0f;
         private Vector3 currentShakeOffset = Vector3.zero;
         private Vector3 lastAppliedLocalOffset = Vector3.zero;
-        private Component railFollowerOnSameObject;
+        private Behaviour railFollowerOnSameObject;
 
         public Vector3 CurrentShakeOffset => currentShakeOffset;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
 
         private void Awake()
         {
@@ -33,22 +38,26 @@ namespace Starfox.Core
                 return;
             }
             Instance = this;
-            railFollowerOnSameObject = GetComponent("RailCameraFollower");
+            railFollowerOnSameObject = GetComponent("RailCameraFollower") as Behaviour;
         }
 
         private void OnEnable()
         {
+            if (Instance != this) return;
             GameEvents.OnPlayerDamaged += HandlePlayerDamaged;
             GameEvents.OnPlayerDied += HandlePlayerDied;
         }
 
         private void OnDisable()
         {
+            if (Instance != this) return;
             GameEvents.OnPlayerDamaged -= HandlePlayerDamaged;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
 
             ClearShakeTransformOffset();
             shakeDurationRemaining = 0f;
+            shakeTotalDuration = 0f;
+            shakeMagnitude = 0f;
             currentShakeOffset = Vector3.zero;
         }
 
@@ -69,10 +78,14 @@ namespace Starfox.Core
         {
             if (duration <= 0f || magnitude <= 0f) return;
 
-            // Mantenir el pic més intens si ja hi havia un tremolor actiu
+            // Comparar contra la intensitat efectiva actual (evita reiniciar un shake gegant ja gairebé acabat al 100%)
+            float currentEffective = (shakeTotalDuration > 0f && shakeDurationRemaining > 0f)
+                ? (shakeDurationRemaining / shakeTotalDuration) * shakeMagnitude
+                : 0f;
+
+            shakeMagnitude = Mathf.Max(currentEffective, magnitude);
             shakeTotalDuration = Mathf.Max(shakeDurationRemaining, duration);
             shakeDurationRemaining = shakeTotalDuration;
-            shakeMagnitude = Mathf.Max(shakeMagnitude, magnitude);
         }
 
         private void HandlePlayerDamaged()
@@ -87,33 +100,44 @@ namespace Starfox.Core
 
         private void Update()
         {
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Paused)
+            {
+                currentShakeOffset = Vector3.zero;
+                return;
+            }
+
             if (shakeDurationRemaining <= 0f)
             {
                 currentShakeOffset = Vector3.zero;
                 shakeMagnitude = 0f;
+                shakeTotalDuration = 0f;
                 return;
             }
 
-            if (Time.timeScale <= 0f) return;
+            // Utilitzem unscaledDeltaTime + PerlinNoise perquè el tremolor sigui independent dels FPS i visible durant Hit-Stop
+            float dt = Time.unscaledDeltaTime;
+            noiseTime += dt * noiseFrequency;
 
             float normalizedRemaining = shakeTotalDuration > 0f ? Mathf.Clamp01(shakeDurationRemaining / shakeTotalDuration) : 0f;
             float strength = normalizedRemaining * shakeMagnitude;
-            float x = (Random.value * 2f - 1f) * strength;
-            float y = (Random.value * 2f - 1f) * strength;
+            float x = (Mathf.PerlinNoise(noiseTime, 0.37f) * 2f - 1f) * strength;
+            float y = (Mathf.PerlinNoise(0.73f, noiseTime) * 2f - 1f) * strength;
             currentShakeOffset = new Vector3(x, y, 0f);
 
-            shakeDurationRemaining -= Time.deltaTime;
+            shakeDurationRemaining -= dt;
             if (shakeDurationRemaining <= 0f)
             {
                 shakeDurationRemaining = 0f;
+                shakeTotalDuration = 0f;
                 shakeMagnitude = 0f;
+                currentShakeOffset = Vector3.zero;
             }
         }
 
         private void LateUpdate()
         {
-            // Si RailCameraFollower és al mateix GameObject, ell ja suma CurrentShakeOffset sobre la posició neta.
-            if (railFollowerOnSameObject != null) return;
+            // Si RailCameraFollower és al mateix GameObject i està actiu, ell ja suma CurrentShakeOffset.
+            if (railFollowerOnSameObject != null && railFollowerOnSameObject.enabled) return;
 
             transform.localPosition -= lastAppliedLocalOffset;
             lastAppliedLocalOffset = currentShakeOffset;
@@ -122,7 +146,7 @@ namespace Starfox.Core
 
         private void ClearShakeTransformOffset()
         {
-            if (railFollowerOnSameObject == null && lastAppliedLocalOffset != Vector3.zero)
+            if ((railFollowerOnSameObject == null || !railFollowerOnSameObject.enabled) && lastAppliedLocalOffset != Vector3.zero)
             {
                 transform.localPosition -= lastAppliedLocalOffset;
                 lastAppliedLocalOffset = Vector3.zero;

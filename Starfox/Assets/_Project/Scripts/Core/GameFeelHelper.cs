@@ -15,6 +15,11 @@ namespace Starfox.Core
 
         private Coroutine hitStopCoroutine;
         private bool isHitStopActive = false;
+        private float activeEffectRemaining = 0f;
+        private float defaultFixedDeltaTime = 0.02f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
 
         private void Awake()
         {
@@ -25,26 +30,28 @@ namespace Starfox.Core
             }
 
             Instance = this;
+            defaultFixedDeltaTime = Time.fixedDeltaTime;
             DontDestroyOnLoad(gameObject);
         }
 
         private void OnEnable()
         {
+            if (Instance != this) return;
             GameEvents.OnGameStateChanged += HandleGameStateChanged;
         }
 
         private void OnDisable()
         {
+            if (Instance != this) return;
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
+            RestoreTimeScaleIfPlaying();
         }
 
         private void HandleGameStateChanged(GameState state)
         {
-            if (state != GameState.Playing && hitStopCoroutine != null)
+            if (state != GameState.Playing)
             {
-                StopCoroutine(hitStopCoroutine);
-                hitStopCoroutine = null;
-                isHitStopActive = false;
+                CancelTimeScaleEffect();
             }
         }
 
@@ -52,20 +59,36 @@ namespace Starfox.Core
         {
             if (Instance == this)
             {
-                if (isHitStopActive)
-                {
-                    Time.timeScale = 1f;
-                }
+                RestoreTimeScaleIfPlaying();
                 Instance = null;
             }
         }
 
+        public void CancelTimeScaleEffect()
+        {
+            if (hitStopCoroutine != null)
+            {
+                StopCoroutine(hitStopCoroutine);
+                hitStopCoroutine = null;
+            }
+            isHitStopActive = false;
+            activeEffectRemaining = 0f;
+            Time.fixedDeltaTime = defaultFixedDeltaTime;
+        }
+
+        private void RestoreTimeScaleIfPlaying()
+        {
+            bool wasActive = isHitStopActive;
+            CancelTimeScaleEffect();
+            if (wasActive && (GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing))
+            {
+                Time.timeScale = 1f;
+            }
+        }
+
         /// <summary>
-        /// Aplica una micro-pausa en el temps (Hit-Stop) d'uns pocs mil·lisegons
-        /// per donar pes físic dramàtic a una acció contundent.
+        /// Aplica una micro-pausa en el temps (Hit-Stop) o càmera lenta controlada.
         /// </summary>
-        /// <param name="duration">Durada del congelament en segons reals (Time.unscaledDeltaTime).</param>
-        /// <param name="slowdownFactor">Escala de temps durant el hit-stop (0f per congelació completa, 0.05f per càmera ultra lenta).</param>
         public static void TriggerHitStop(float duration = 0.04f, float slowdownFactor = 0f)
         {
             if (Instance != null)
@@ -84,6 +107,12 @@ namespace Starfox.Core
                 return;
             }
 
+            // No deixar que un micro hit-stop curt trepitgi una càmera lenta dramàtica més llarga (p. ex. mort del Boss)
+            if (isHitStopActive && activeEffectRemaining > duration * 1.5f)
+            {
+                return;
+            }
+
             if (hitStopCoroutine != null)
             {
                 StopCoroutine(hitStopCoroutine);
@@ -95,12 +124,26 @@ namespace Starfox.Core
         private IEnumerator HitStopRoutine(float duration, float slowdownFactor)
         {
             isHitStopActive = true;
-            Time.timeScale = Mathf.Clamp01(slowdownFactor);
+            activeEffectRemaining = duration;
+
+            float clampedScale = Mathf.Clamp01(slowdownFactor);
+            Time.timeScale = clampedScale;
+            Time.fixedDeltaTime = clampedScale > 0.001f ? defaultFixedDeltaTime * clampedScale : defaultFixedDeltaTime;
 
             float timer = 0f;
             while (timer < duration)
             {
+                if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+                {
+                    isHitStopActive = false;
+                    activeEffectRemaining = 0f;
+                    hitStopCoroutine = null;
+                    Time.fixedDeltaTime = defaultFixedDeltaTime;
+                    yield break;
+                }
+
                 timer += Time.unscaledDeltaTime;
+                activeEffectRemaining = Mathf.Max(0f, duration - timer);
                 yield return null;
             }
 
@@ -110,7 +153,9 @@ namespace Starfox.Core
                 Time.timeScale = 1f;
             }
 
+            Time.fixedDeltaTime = defaultFixedDeltaTime;
             isHitStopActive = false;
+            activeEffectRemaining = 0f;
             hitStopCoroutine = null;
         }
     }

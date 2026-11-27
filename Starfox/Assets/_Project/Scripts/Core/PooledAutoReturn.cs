@@ -11,12 +11,12 @@ namespace Starfox.Core
         [SerializeField] private string poolKey = "BombExplosionVFX";
         [SerializeField] private float fallbackLifetime = 2.0f;
 
-        private ParticleSystem cachedParticles;
+        private ParticleSystem[] cachedParticles;
         private float elapsed;
 
         private void Awake()
         {
-            cachedParticles = GetComponent<ParticleSystem>();
+            cachedParticles = GetComponentsInChildren<ParticleSystem>(true);
         }
 
         private void OnEnable()
@@ -24,8 +24,14 @@ namespace Starfox.Core
             elapsed = 0f;
             if (cachedParticles != null)
             {
-                cachedParticles.Clear(true);
-                cachedParticles.Play(true);
+                for (int i = 0; i < cachedParticles.Length; i++)
+                {
+                    if (cachedParticles[i] != null)
+                    {
+                        cachedParticles[i].Clear(true);
+                        cachedParticles[i].Play(true);
+                    }
+                }
             }
         }
 
@@ -33,18 +39,29 @@ namespace Starfox.Core
         {
             elapsed += Time.deltaTime;
 
-            if (cachedParticles != null)
-            {
-                if (!cachedParticles.IsAlive(true) && elapsed > 0.05f)
-                {
-                    ReturnToPool();
-                }
-                return;
-            }
-
+            // Límit superior de seguretat (evita fugues si algun ParticleSystem té Looping actiu)
             if (elapsed >= fallbackLifetime)
             {
                 ReturnToPool();
+                return;
+            }
+
+            if (cachedParticles != null && cachedParticles.Length > 0 && elapsed > 0.05f)
+            {
+                bool anyAlive = false;
+                for (int i = 0; i < cachedParticles.Length; i++)
+                {
+                    if (cachedParticles[i] != null && cachedParticles[i].IsAlive(true))
+                    {
+                        anyAlive = true;
+                        break;
+                    }
+                }
+
+                if (!anyAlive)
+                {
+                    ReturnToPool();
+                }
             }
         }
 

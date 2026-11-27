@@ -36,6 +36,9 @@ namespace Starfox.Core
 
         private Coroutine respawnCoroutine;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -60,6 +63,8 @@ namespace Starfox.Core
 
         private void OnEnable()
         {
+            if (Instance != this) return;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
             GameEvents.OnPlayerDied += HandlePlayerDied;
             GameEvents.OnPlayerRespawned += HandlePlayerRespawned;
             GameEvents.OnCheckpointReached += HandleCheckpointReached;
@@ -68,10 +73,22 @@ namespace Starfox.Core
 
         private void OnDisable()
         {
+            if (Instance != this) return;
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
             GameEvents.OnPlayerDied -= HandlePlayerDied;
             GameEvents.OnPlayerRespawned -= HandlePlayerRespawned;
             GameEvents.OnCheckpointReached -= HandleCheckpointReached;
             GameEvents.OnBossDefeated -= HandleBossDefeated;
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            bool isMenuScene = scene.name == mainMenuScene || scene.name == creditsScene;
+            SetState(isMenuScene ? GameState.MainMenu : GameState.Playing);
+            if (!isMenuScene)
+            {
+                GameEvents.TriggerLivesChanged(CurrentLives);
+            }
         }
 
         private void OnDestroy()
@@ -91,6 +108,11 @@ namespace Starfox.Core
             GameEvents.TriggerLivesChanged(CurrentLives);
         }
 
+        public void SetCheckpointIndex(int index)
+        {
+            CurrentCheckpointIndex = Mathf.Max(0, index);
+        }
+
         public void AddLife(int amount = 1)
         {
             if (amount <= 0) return;
@@ -101,6 +123,10 @@ namespace Starfox.Core
         public void SetState(GameState newState)
         {
             CurrentState = newState;
+            if (GameFeelHelper.Instance != null)
+            {
+                GameFeelHelper.Instance.CancelTimeScaleEffect();
+            }
             Time.timeScale = (newState == GameState.Paused) ? 0f : 1f;
             if (newState == GameState.GameOver || newState == GameState.Victory || newState == GameState.MainMenu)
             {
@@ -168,8 +194,10 @@ namespace Starfox.Core
         {
             yield return new WaitForSeconds(2.0f);
             respawnCoroutine = null;
-            // El RailMover / CheckpointManager s'encarregarà de reubicar la nau
-            GameEvents.TriggerCheckpointReached(CurrentCheckpointIndex);
+            if (CurrentState != GameState.Playing) yield break;
+
+            // Notificar reaparició sense re-disparar banners ni SFX de "Checkpoint Assolit"
+            GameEvents.TriggerRespawnRequested(CurrentCheckpointIndex);
         }
 
         private void HandlePlayerRespawned(Vector3 respawnPos)
@@ -179,11 +207,15 @@ namespace Starfox.Core
 
         private void HandleCheckpointReached(int index)
         {
-            CurrentCheckpointIndex = index;
+            if (index > CurrentCheckpointIndex)
+            {
+                CurrentCheckpointIndex = index;
+            }
         }
 
         private void HandleBossDefeated()
         {
+            if (CurrentState != GameState.Playing) return;
             SetState(GameState.Victory);
         }
 
