@@ -33,10 +33,21 @@ namespace Starfox.Level
         private void OnTriggerEnter(Collider other)
         {
             if (isTriggered) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Verificar si qui el travessa és la nau del jugador
+            // Verificar si qui el travessa és la nau del jugador viva
             if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null)
             {
+                var health = other.GetComponentInParent<PlayerHealthShield>();
+                if (health != null && health.IsDead) return;
+
+                // Evitar regressió si ja s'ha assolit aquest checkpoint o un de posterior
+                if (GameManager.Instance != null && GameManager.Instance.CurrentCheckpointIndex >= checkpointIndex)
+                {
+                    isTriggered = true;
+                    return;
+                }
+
                 isTriggered = true;
 
                 if (activationVFX != null) activationVFX.Play();
@@ -52,10 +63,23 @@ namespace Starfox.Level
             isTriggered = false;
         }
 
+        public void MarkAsTriggered()
+        {
+            isTriggered = true;
+        }
+
         private void OnDrawGizmos()
         {
             Gizmos.color = Color.cyan;
-            Gizmos.DrawWireCube(transform.position, new Vector3(30f, 20f, 2f));
+            if (TryGetComponent<BoxCollider>(out var box))
+            {
+                Gizmos.matrix = transform.localToWorldMatrix;
+                Gizmos.DrawWireCube(box.center, box.size);
+            }
+            else
+            {
+                Gizmos.DrawWireCube(transform.position, new Vector3(30f, 20f, 2f));
+            }
         }
     }
 }

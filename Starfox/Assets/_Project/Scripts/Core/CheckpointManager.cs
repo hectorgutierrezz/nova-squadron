@@ -39,6 +39,9 @@ namespace Starfox.Core
         [SerializeField] private RailCameraFollower cameraFollower;
         [SerializeField] private PlayerHealthShield playerHealth;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => Instance = null;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -53,12 +56,14 @@ namespace Starfox.Core
 
         private void OnEnable()
         {
-            GameEvents.OnCheckpointReached += HandleCheckpointReached;
+            if (Instance != this) return;
+            GameEvents.OnRespawnRequested += HandleRespawnRequested;
         }
 
         private void OnDisable()
         {
-            GameEvents.OnCheckpointReached -= HandleCheckpointReached;
+            if (Instance != this) return;
+            GameEvents.OnRespawnRequested -= HandleRespawnRequested;
         }
 
         private void OnDestroy()
@@ -74,13 +79,9 @@ namespace Starfox.Core
             if (playerHealth == null) playerHealth = FindAnyObjectByType<PlayerHealthShield>();
         }
 
-        private void HandleCheckpointReached(int index)
+        private void HandleRespawnRequested(int index)
         {
-            // Si el jugador estava mort i el GameManager demana reaparició a l'últim checkpoint
-            if (playerHealth != null && playerHealth.IsDead)
-            {
-                TeleportToCheckpoint(index, resetShipPosition: true);
-            }
+            TeleportToCheckpoint(index, resetShipPosition: true);
         }
 
         /// <summary>
@@ -95,12 +96,13 @@ namespace Starfox.Core
                     return checkpoints[i].railZPosition;
                 }
             }
+            Debug.LogWarning($"[CheckpointManager] Índex de checkpoint desconegut: {index}. Es retorna Z=0.");
             return 0f;
         }
 
         /// <summary>
         /// Teletransporta el raïl i la nau a la posició Z exacta d'un checkpoint,
-        /// netejant projectils actius i restablint la càmera.
+        /// netejant projectils actius, restablint entitats i sincronitzant la càmera.
         /// </summary>
         public void TeleportToCheckpoint(int index, bool resetShipPosition = true)
         {
@@ -108,14 +110,14 @@ namespace Starfox.Core
 
             float targetZ = GetCheckpointZ(index);
 
-            // 1. Reposicionar el Raïl
+            // 1. Reposicionar el Raïl (LevelController decidirà a OnPlayerRespawned si cal pausar-lo a l'arena del Boss)
             if (railMover != null)
             {
                 railMover.TeleportToZ(targetZ);
                 railMover.SetPause(false);
             }
 
-            // 2. Reposicionar la nau a coordenades locals (0, 0, 0)
+            // 2. Reposicionar la nau a coordenades locals (0, 0, 0) i cancel·lar qualsevol Barrel Roll actiu
             if (playerShip != null && resetShipPosition)
             {
                 playerShip.ResetShipState(Vector3.zero);
@@ -127,50 +129,45 @@ namespace Starfox.Core
                 cameraFollower.SnapToTarget();
             }
 
-            // 4. Netejar projectils residuals actius del pool
+            // 4. Netejar projectils, VFX pooled, míssils i drops residuals
             CleanActiveProjectiles();
 
-            // 5. Restablir els triggers de checkpoint posteriors
+            // 5. Restablir triggers de checkpoint estrictament posteriors (no el propi trigger de targetZ!)
             ResetSubsequentTriggers(targetZ);
 
-            // 6. Notificar la reaparició / canvi d'estat
-            Vector3 worldPos = new Vector3(0f, 0f, targetZ);
+            // 6. Notificar la reaparició / canvi d'estat amb la posició real del raïl
+            Vector3 worldPos = railMover != null ? railMover.transform.position : new Vector3(0f, 0f, targetZ);
             GameEvents.TriggerPlayerRespawned(worldPos);
         }
 
         private void CleanActiveProjectiles()
         {
-            // Neteja de làsers del jugador retornant-los netament a l'ObjectPool
-            PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>(FindObjectsSortMode.None);
-            for (int i = 0; i < activeLasers.Length; i++)
+            if (ObjectPool.Instance != null)
             {
-                if (activeLasers[i].gameObject.activeSelf)
+                ObjectPool.Instance.DespawnAllActive();
+            }
+            else
+            {
+                PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>(FindObjectsSortMode.None);
+                for (int i = 0; i < activeLasers.Length; i++)
                 {
-                    activeLasers[i].ForceReturnToPool();
+                    if (activeLasers[i].gameObject.activeSelf) activeLasers[i].ForceReturnToPool();
+                }
+
+                PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>(FindObjectsSortMode.None);
+                for (int i = 0; i < activeBombs.Length; i++)
+                {
+                    if (activeBombs[i].gameObject.activeSelf) activeBombs[i].ForceReturnToPool();
+                }
+
+                EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>(FindObjectsSortMode.None);
+                for (int i = 0; i < activeEnemyLasers.Length; i++)
+                {
+                    if (activeEnemyLasers[i].gameObject.activeSelf) activeEnemyLasers[i].ForceReturnToPool();
                 }
             }
 
-            // Neteja de bombes del jugador retornant-les netament a l'ObjectPool
-            PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>(FindObjectsSortMode.None);
-            for (int i = 0; i < activeBombs.Length; i++)
-            {
-                if (activeBombs[i].gameObject.activeSelf)
-                {
-                    activeBombs[i].ForceReturnToPool();
-                }
-            }
-
-            // Neteja de làsers enemics retornant-los netament a l'ObjectPool
-            EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>(FindObjectsSortMode.None);
-            for (int i = 0; i < activeEnemyLasers.Length; i++)
-            {
-                if (activeEnemyLasers[i].gameObject.activeSelf)
-                {
-                    activeEnemyLasers[i].ForceReturnToPool();
-                }
-            }
-
-            // Neteja de míssils guiats del Boss (instanciats dinàmicament)
+            // Neteja de míssils guiats del Boss
             BossMissile[] activeMissiles = FindObjectsByType<BossMissile>(FindObjectsSortMode.None);
             for (int i = 0; i < activeMissiles.Length; i++)
             {
@@ -180,8 +177,8 @@ namespace Starfox.Core
                 }
             }
 
-            // Neteja d'ítems dropejats dinàmicament per enemics eliminats
-            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsSortMode.None);
+            // Neteja de TOTS els ítems dropejats dinàmicament (incloent-hi inactius/zombis)
+            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < pickups.Length; i++)
             {
                 if (pickups[i] != null && pickups[i].IsRuntimeDrop)
@@ -193,12 +190,18 @@ namespace Starfox.Core
 
         private void ResetSubsequentTriggers(float currentZ)
         {
-            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>(FindObjectsSortMode.None);
+            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < triggers.Length; i++)
             {
-                if (triggers[i].transform.position.z >= currentZ - 5f)
+                // Només restablir triggers estrictament per davant del punt de reaparició;
+                // marcar els anteriors/actuals com a ja assolits per evitar doble disparament immediat.
+                if (triggers[i].transform.position.z > currentZ + 5f)
                 {
                     triggers[i].ResetTrigger();
+                }
+                else
+                {
+                    triggers[i].MarkAsTriggered();
                 }
             }
         }
