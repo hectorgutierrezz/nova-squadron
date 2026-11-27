@@ -28,15 +28,23 @@ namespace Starfox.Enemies
         [SerializeField] private string laserPoolKey = "EnemyLaser";
         [SerializeField] private AudioClip laserSFX;
 
-        private float seed;
+        private float flightTime = 0f;
         private float nextFireTime = 0f;
+        private bool isAttacking = false;
         private Vector3 initialLocalPos;
 
         protected override void Awake()
         {
             base.Awake();
-            seed = Random.Range(0f, 100f);
             initialLocalPos = initialPosition;
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            flightTime = 0f;
+            isAttacking = false;
+            nextFireTime = Time.time + Random.Range(0.5f, 1.5f);
         }
 
         protected override void Start()
@@ -49,13 +57,16 @@ namespace Starfox.Enemies
         {
             base.ResetEnemy();
             initialLocalPos = initialPosition;
+            flightTime = 0f;
+            isAttacking = false;
             nextFireTime = Time.time + Random.Range(0.5f, 1.5f);
         }
 
         protected override void Update()
         {
-            if (isDead) return;
-            base.Update();
+            if (isDead || !IsPlayerAliveAndPlaying()) return;
+            UpdatePlayerVelocityTracking();
+            if (CheckRailCulling()) return;
 
             HandleFlightMovement();
             HandleCombat();
@@ -63,46 +74,46 @@ namespace Starfox.Enemies
 
         private void HandleFlightMovement()
         {
-            float time = Time.time + seed;
+            flightTime += Time.deltaTime;
 
-            // Avanç en Z (si és autònom o sincronitzat)
+            // Avanç en Z i ondulació suau començant exactament a initialLocalPos (sense pop al frame 1)
             Vector3 pos = transform.position;
             pos += Vector3.forward * (forwardSpeed * Time.deltaTime);
 
-            // Ondulació lateral (X) i vertical (Y)
-            float offsetX = Mathf.Sin(time * weaveFrequencyX) * weaveAmplitudeX;
-            float offsetY = Mathf.Cos(time * weaveFrequencyY) * weaveAmplitudeY;
+            float offsetX = Mathf.Sin(flightTime * weaveFrequencyX) * weaveAmplitudeX;
+            float offsetY = (1f - Mathf.Cos(flightTime * weaveFrequencyY)) * 0.5f * weaveAmplitudeY;
 
             pos.x = initialLocalPos.x + offsetX;
             pos.y = initialLocalPos.y + offsetY;
             transform.position = pos;
 
-            // Inclinació (Banking) segons la derivada de la corba X
-            float dirX = Mathf.Cos(time * weaveFrequencyX);
-            float targetRoll = -dirX * maxBankAngle;
+            // Inclinació (Banking) composta amb Quaternions + Slerp (sense Gimbal Lock ni roll invertit)
+            float dirX = Mathf.Cos(flightTime * weaveFrequencyX);
+            float targetRoll = dirX * maxBankAngle;
 
-            // Orientació suau cap al jugador
+            Quaternion baseRot;
             if (targetPlayer != null)
             {
                 Vector3 toPlayer = targetPlayer.position - transform.position;
-                if (toPlayer.sqrMagnitude > 0.001f)
-                {
-                    Quaternion lookRot = Quaternion.LookRotation(toPlayer.normalized);
-                    transform.rotation = Quaternion.Euler(lookRot.eulerAngles.x, lookRot.eulerAngles.y, targetRoll);
-                }
+                baseRot = toPlayer.sqrMagnitude > 0.001f
+                    ? Quaternion.LookRotation(toPlayer.normalized, Vector3.up)
+                    : Quaternion.Euler(0f, 180f, 0f);
             }
             else
             {
-                transform.rotation = Quaternion.Euler(0f, 180f, targetRoll);
+                baseRot = Quaternion.Euler(0f, 180f, 0f);
             }
+
+            Quaternion targetRot = baseRot * Quaternion.AngleAxis(targetRoll, Vector3.forward);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 1f - Mathf.Exp(-6f * Time.deltaTime));
         }
 
         private void HandleCombat()
         {
-            if (targetPlayer == null) return;
+            if (targetPlayer == null || isAttacking) return;
 
             float distToPlayer = Vector3.Distance(transform.position, targetPlayer.position);
-            bool isFacingPlayer = transform.position.z > targetPlayer.position.z;
+            bool isFacingPlayer = transform.position.z > targetPlayer.position.z + 2f;
 
             if (isFacingPlayer && distToPlayer <= fireRange && Time.time >= nextFireTime)
             {
@@ -113,29 +124,36 @@ namespace Starfox.Enemies
 
         private IEnumerator FireBurstRoutine()
         {
+            isAttacking = true;
             for (int i = 0; i < burstCount; i++)
             {
-                if (isDead || targetPlayer == null) yield break;
+                if (isDead || targetPlayer == null || !IsPlayerAliveAndPlaying()) break;
+                if (transform.position.z <= targetPlayer.position.z + 2f) break;
 
-                Transform muzzle = (muzzles != null && muzzles.Length > 0)
+                Transform muzzle = (muzzles != null && muzzles.Length > 0 && muzzles[i % muzzles.Length] != null)
                     ? muzzles[i % muzzles.Length]
                     : transform;
 
-                Vector3 aimDir = (targetPlayer.position - muzzle.position).normalized;
-                Quaternion rot = Quaternion.LookRotation(aimDir);
-
-                if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(laserPoolKey))
+                Vector3 predictedPos = PredictTargetPosition(muzzle.position, 55f);
+                Vector3 toTarget = predictedPos - muzzle.position;
+                if (toTarget.sqrMagnitude > 0.0001f)
                 {
-                    ObjectPool.Instance.Spawn(laserPoolKey, muzzle.position, rot);
-                }
+                    Quaternion rot = Quaternion.LookRotation(toTarget.normalized);
 
-                if (audioSource != null && laserSFX != null)
-                {
-                    audioSource.PlayOneShot(laserSFX);
+                    if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(laserPoolKey))
+                    {
+                        ObjectPool.Instance.Spawn(laserPoolKey, muzzle.position, rot);
+                    }
+
+                    if (audioSource != null && laserSFX != null)
+                    {
+                        audioSource.PlayOneShot(laserSFX);
+                    }
                 }
 
                 yield return new WaitForSeconds(burstInterval);
             }
+            isAttacking = false;
         }
     }
 }

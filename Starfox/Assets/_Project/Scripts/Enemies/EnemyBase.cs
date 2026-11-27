@@ -43,6 +43,7 @@ namespace Starfox.Enemies
         protected Collider mainCollider;
         protected RailMover cachedRail;
         protected Transform targetPlayer;
+        protected PlayerHealthShield targetPlayerHealth;
         protected List<Renderer> cachedRenderers = new List<Renderer>();
         protected Coroutine hitFlashCoroutine;
 
@@ -50,6 +51,9 @@ namespace Starfox.Enemies
         protected Quaternion initialRotation;
         protected Vector3 initialScale = Vector3.one;
         private bool hasCachedInitialTransform = false;
+        private Vector3 lastPlayerPos;
+        private Vector3 estimatedPlayerVelocity;
+        private bool hasTrackedPlayerPos = false;
 
         public float CurrentHealth => currentHealth;
         public float MaxHealth => maxHealth;
@@ -59,8 +63,23 @@ namespace Starfox.Enemies
         {
             CacheInitialTransformIfNeeded();
             mainCollider = GetComponent<Collider>();
-            GetComponentsInChildren(true, cachedRenderers);
+            CacheMeshRenderers();
             currentHealth = maxHealth;
+        }
+
+        private void CacheMeshRenderers()
+        {
+            cachedRenderers.Clear();
+            var all = new List<Renderer>();
+            GetComponentsInChildren(true, all);
+            for (int i = 0; i < all.Count; i++)
+            {
+                Renderer r = all[i];
+                if (r != null && !(r is ParticleSystemRenderer) && !(r is TrailRenderer))
+                {
+                    cachedRenderers.Add(r);
+                }
+            }
         }
 
         protected void CacheInitialTransformIfNeeded()
@@ -81,6 +100,8 @@ namespace Starfox.Enemies
         {
             CacheInitialTransformIfNeeded();
             isDead = false;
+            hasTrackedPlayerPos = false;
+            estimatedPlayerVelocity = Vector3.zero;
             currentHealth = maxHealth;
             if (mainCollider != null) mainCollider.enabled = true;
             SetRenderersEnabled(true);
@@ -97,21 +118,67 @@ namespace Starfox.Enemies
             hitFlashCoroutine = null;
 
             isDead = false;
+            hasTrackedPlayerPos = false;
+            estimatedPlayerVelocity = Vector3.zero;
             currentHealth = maxHealth;
             transform.SetPositionAndRotation(initialPosition, initialRotation);
             transform.localScale = initialScale;
 
             if (mainCollider == null) mainCollider = GetComponent<Collider>();
             if (mainCollider != null) mainCollider.enabled = true;
-            if (cachedRenderers.Count == 0) GetComponentsInChildren(true, cachedRenderers);
+            if (cachedRenderers.Count == 0) CacheMeshRenderers();
             SetRenderersEnabled(true);
 
+            if (hitVFX != null) hitVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (deathExplosionVFX != null) deathExplosionVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
             gameObject.SetActive(true);
+        }
+
+        protected bool IsPlayerAliveAndPlaying()
+        {
+            if (Time.timeScale <= 0f) return false;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return false;
+            if (targetPlayer == null) FindReferences();
+            if (targetPlayerHealth != null && targetPlayerHealth.IsDead) return false;
+            return true;
+        }
+
+        protected void UpdatePlayerVelocityTracking()
+        {
+            if (targetPlayer == null || Time.deltaTime <= 0.0001f) return;
+            Vector3 currentPos = targetPlayer.position;
+            if (hasTrackedPlayerPos)
+            {
+                Vector3 instantVel = (currentPos - lastPlayerPos) / Time.deltaTime;
+                // Evita pics per teletransport
+                if (instantVel.sqrMagnitude < 250f * 250f)
+                {
+                    estimatedPlayerVelocity = Vector3.Lerp(estimatedPlayerVelocity, instantVel, 1f - Mathf.Exp(-10f * Time.deltaTime));
+                }
+            }
+            lastPlayerPos = currentPos;
+            hasTrackedPlayerPos = true;
+        }
+
+        /// <summary>
+        /// Predicció d'objectiu (Jx + Vx * dt) segons els apunts d'IA (Tracking predictiu).
+        /// </summary>
+        protected Vector3 PredictTargetPosition(Vector3 origin, float projectileSpeed, float leadFactor = 0.65f)
+        {
+            if (targetPlayer == null) return origin + transform.forward * 50f;
+            float dist = Vector3.Distance(origin, targetPlayer.position);
+            float travelTime = projectileSpeed > 0.1f ? Mathf.Clamp(dist / projectileSpeed, 0f, 1.5f) : 0f;
+            return targetPlayer.position + estimatedPlayerVelocity * (travelTime * leadFactor);
         }
 
         protected virtual void Update()
         {
             if (isDead) return;
+            if (Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
+            UpdatePlayerVelocityTracking();
 
             // Despawn si queda molt enrere del raïl
             CheckRailCulling();
@@ -123,13 +190,17 @@ namespace Starfox.Enemies
             if (targetPlayer == null)
             {
                 var player = FindAnyObjectByType<PlayerShipController>();
-                if (player != null) targetPlayer = player.transform;
+                if (player != null)
+                {
+                    targetPlayer = player.transform;
+                    targetPlayerHealth = player.GetComponent<PlayerHealthShield>();
+                }
             }
         }
 
         public virtual void TakeDamage(float amount)
         {
-            if (isDead) return;
+            if (isDead || amount <= 0f) return;
 
             currentHealth = Mathf.Max(0f, currentHealth - amount);
 
@@ -137,11 +208,13 @@ namespace Starfox.Enemies
             if (hitVFX != null) hitVFX.Play();
             if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
 
-            TriggerHitFlash();
-
             if (currentHealth <= 0f)
             {
                 Die();
+            }
+            else
+            {
+                TriggerHitFlash();
             }
         }
 
@@ -156,7 +229,7 @@ namespace Starfox.Enemies
             // Parpelleig ràpid per indicar dany rebut
             SetRenderersEnabled(false);
             yield return new WaitForSeconds(0.06f);
-            SetRenderersEnabled(true);
+            if (!isDead) SetRenderersEnabled(true);
             hitFlashCoroutine = null;
         }
 
@@ -165,22 +238,32 @@ namespace Starfox.Enemies
             if (isDead) return;
             isDead = true;
 
+            if (hitFlashCoroutine != null)
+            {
+                StopCoroutine(hitFlashCoroutine);
+                hitFlashCoroutine = null;
+            }
+            SetRenderersEnabled(true);
+
             if (mainCollider != null) mainCollider.enabled = false;
 
-            // Efectes d'explosió
-            if (deathExplosionVFX != null)
+            // Efectes d'explosió (prioritza pool si hi ha VFX pooled perquè no s'encongeixi amb l'enemic)
+            if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(deathExplosionPoolKey))
+            {
+                ObjectPool.Instance.Spawn(deathExplosionPoolKey, transform.position, Quaternion.identity);
+            }
+            else if (deathExplosionVFX != null)
             {
                 deathExplosionVFX.transform.position = transform.position;
                 deathExplosionVFX.Play();
             }
-            else if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(deathExplosionPoolKey))
-            {
-                ObjectPool.Instance.Spawn(deathExplosionPoolKey, transform.position, Quaternion.identity);
-            }
 
             if (deathSFX != null)
             {
-                AudioSource.PlayClipAtPoint(deathSFX, transform.position);
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySFXAtPosition(deathSFX, transform.position);
+                else
+                    AudioSource.PlayClipAtPoint(deathSFX, transform.position);
             }
 
             // Generació de drop opcional
@@ -193,17 +276,18 @@ namespace Starfox.Enemies
         protected virtual IEnumerator DeathSequenceRoutine()
         {
             float elapsed = 0f;
-            Vector3 initialScale = transform.localScale;
+            Vector3 startScale = transform.localScale;
+            float safeDuration = Mathf.Max(0.05f, deathSequenceDuration);
 
             // Animació de contracció/rotació ràpida abans de desactivar
-            while (elapsed < deathSequenceDuration)
+            while (elapsed < safeDuration)
             {
                 elapsed += Time.deltaTime;
-                float progress = elapsed / deathSequenceDuration;
+                float progress = Mathf.Clamp01(elapsed / safeDuration);
 
                 // Rotació descontrolada i encongiment
                 transform.Rotate(new Vector3(180f, 260f, 120f) * Time.deltaTime);
-                transform.localScale = Vector3.Lerp(initialScale, Vector3.zero, progress);
+                transform.localScale = Vector3.Lerp(startScale, Vector3.zero, progress);
 
                 yield return null;
             }
@@ -214,9 +298,9 @@ namespace Starfox.Enemies
 
         protected virtual void TrySpawnDrop()
         {
-            if (dropPrefabs == null || dropPrefabs.Length == 0) return;
+            if (dropChance <= 0f || dropPrefabs == null || dropPrefabs.Length == 0) return;
 
-            if (Random.value <= dropChance)
+            if (Random.value < dropChance)
             {
                 int index = Random.Range(0, dropPrefabs.Length);
                 GameObject prefab = dropPrefabs[index];
@@ -231,16 +315,18 @@ namespace Starfox.Enemies
             }
         }
 
-        protected virtual void CheckRailCulling()
+        protected virtual bool CheckRailCulling()
         {
             if (cachedRail == null) FindReferences();
-            if (cachedRail == null) return;
+            if (cachedRail == null) return false;
 
             // Si el raïl ja ha superat l'enemic per més distància del marge permès
             if (transform.position.z < cachedRail.transform.position.z - despawnDistanceBehindRail)
             {
                 gameObject.SetActive(false);
+                return true;
             }
+            return false;
         }
 
         protected void SetRenderersEnabled(bool enabled)

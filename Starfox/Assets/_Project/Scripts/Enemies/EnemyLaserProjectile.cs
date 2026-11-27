@@ -23,9 +23,16 @@ namespace Starfox.Enemies
 
         private float currentLifetime = 0f;
         private bool hasImpacted = false;
+        private float defaultSpeed;
+        private float defaultDamage;
+        private TrailRenderer[] cachedTrails;
+        private ParticleSystem[] cachedParticles;
 
         private void Awake()
         {
+            defaultSpeed = speed;
+            defaultDamage = damage;
+
             if (TryGetComponent<Rigidbody>(out var rb))
             {
                 rb.isKinematic = true;
@@ -36,17 +43,32 @@ namespace Starfox.Enemies
             {
                 col.isTrigger = true;
             }
+
+            cachedTrails = GetComponentsInChildren<TrailRenderer>(true);
+            cachedParticles = GetComponentsInChildren<ParticleSystem>(true);
         }
 
         private void OnEnable()
         {
             currentLifetime = 0f;
             hasImpacted = false;
+            speed = defaultSpeed;
+            damage = defaultDamage;
+
+            if (cachedTrails != null)
+            {
+                for (int i = 0; i < cachedTrails.Length; i++) cachedTrails[i].Clear();
+            }
+            if (cachedParticles != null)
+            {
+                for (int i = 0; i < cachedParticles.Length; i++) { cachedParticles[i].Clear(true); cachedParticles[i].Play(true); }
+            }
         }
 
         private void Update()
         {
-            if (hasImpacted) return;
+            if (hasImpacted || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             transform.position += transform.forward * (speed * Time.deltaTime);
 
@@ -72,10 +94,10 @@ namespace Starfox.Enemies
         {
             if (hasImpacted) return;
 
-            // Ignorar altres enemics, el Boss, projectils i triggers invisibles de nivell/pickups
+            // Ignorar altres enemics, el Boss, míssils del Boss, projectils i triggers invisibles de nivell/pickups
             if (other.CompareTag("Enemy") || other.GetComponentInParent<EnemyBase>() != null) return;
             if (other.CompareTag("Boss") || other.GetComponentInParent<BossController>() != null || other.GetComponentInParent<BossWeakpoint>() != null) return;
-            if (other.CompareTag("EnemyProjectile") || other.GetComponent<EnemyLaserProjectile>() != null) return;
+            if (other.CompareTag("EnemyProjectile") || other.GetComponent<EnemyLaserProjectile>() != null || other.GetComponentInParent<BossMissile>() != null) return;
             if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
             if (other.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
                 other.GetComponent<Starfox.Level.WaveTrigger>() != null ||

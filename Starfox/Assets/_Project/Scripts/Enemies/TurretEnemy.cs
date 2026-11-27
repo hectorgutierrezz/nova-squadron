@@ -36,6 +36,15 @@ namespace Starfox.Enemies
 
         private bool isAttacking = false;
         private float nextFireTime = 0f;
+        private Quaternion initialYawLocalRot = Quaternion.identity;
+        private Quaternion initialPitchLocalRot = Quaternion.identity;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            if (yawPivot != null) initialYawLocalRot = yawPivot.localRotation;
+            if (pitchPivot != null) initialPitchLocalRot = pitchPivot.localRotation;
+        }
 
         protected override void Start()
         {
@@ -47,6 +56,14 @@ namespace Starfox.Enemies
         {
             base.OnEnable();
             isAttacking = false;
+            nextFireTime = Time.time + Random.Range(1.0f, 2.5f);
+        }
+
+        protected override void Die()
+        {
+            isAttacking = false;
+            if (chargeVFX != null) chargeVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            base.Die();
         }
 
         public override void ResetEnemy()
@@ -54,12 +71,16 @@ namespace Starfox.Enemies
             base.ResetEnemy();
             isAttacking = false;
             nextFireTime = Time.time + Random.Range(1.0f, 2.5f);
+            if (yawPivot != null) yawPivot.localRotation = initialYawLocalRot;
+            if (pitchPivot != null) pitchPivot.localRotation = initialPitchLocalRot;
+            if (chargeVFX != null) chargeVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         protected override void Update()
         {
-            if (isDead) return;
-            base.Update();
+            if (isDead || !IsPlayerAliveAndPlaying()) return;
+            UpdatePlayerVelocityTracking();
+            if (CheckRailCulling()) return;
 
             HandleAiming();
             HandleCombatFlow();
@@ -69,24 +90,42 @@ namespace Starfox.Enemies
         {
             if (targetPlayer == null) return;
 
-            Vector3 toPlayer = targetPlayer.position - transform.position;
+            float t = 1f - Mathf.Exp(-trackingSpeed * Time.deltaTime);
 
-            // Yaw: rotació horitzontal
+            // Yaw: rotació horitzontal des de la posició real del pivot
             if (yawPivot != null)
             {
-                Vector3 flatDir = new Vector3(toPlayer.x, 0f, toPlayer.z);
+                Vector3 predicted = PredictTargetPosition(yawPivot.position, 55f);
+                Vector3 toPlayerYaw = predicted - yawPivot.position;
+                Vector3 flatDir = new Vector3(toPlayerYaw.x, 0f, toPlayerYaw.z);
                 if (flatDir.sqrMagnitude > 0.01f)
                 {
                     Quaternion targetYaw = Quaternion.LookRotation(flatDir);
-                    yawPivot.rotation = Quaternion.Slerp(yawPivot.rotation, targetYaw, trackingSpeed * Time.deltaTime);
+                    yawPivot.rotation = Quaternion.Slerp(yawPivot.rotation, targetYaw, t);
                 }
             }
 
-            // Pitch: rotació vertical dels canons
-            if (pitchPivot != null && toPlayer.sqrMagnitude > 0.01f)
+            // Pitch: rotació vertical local respecte al pare (respecta jerarquia sense lluitar contra yawPivot)
+            if (pitchPivot != null)
             {
-                Quaternion targetPitch = Quaternion.LookRotation(toPlayer);
-                pitchPivot.rotation = Quaternion.Slerp(pitchPivot.rotation, targetPitch, trackingSpeed * Time.deltaTime);
+                Vector3 predicted = PredictTargetPosition(pitchPivot.position, 55f);
+                Vector3 toPlayerPitch = predicted - pitchPivot.position;
+                if (toPlayerPitch.sqrMagnitude > 0.01f)
+                {
+                    if (yawPivot != null && pitchPivot.IsChildOf(yawPivot))
+                    {
+                        Vector3 localDir = yawPivot.InverseTransformDirection(toPlayerPitch.normalized);
+                        float pitchDeg = -Mathf.Atan2(localDir.y, Mathf.Max(0.01f, localDir.z)) * Mathf.Rad2Deg;
+                        pitchDeg = Mathf.Clamp(pitchDeg, -75f, 45f);
+                        Quaternion targetLocalPitch = Quaternion.Euler(pitchDeg, 0f, 0f);
+                        pitchPivot.localRotation = Quaternion.Slerp(pitchPivot.localRotation, targetLocalPitch, t);
+                    }
+                    else
+                    {
+                        Quaternion targetPitch = Quaternion.LookRotation(toPlayerPitch);
+                        pitchPivot.rotation = Quaternion.Slerp(pitchPivot.rotation, targetPitch, t);
+                    }
+                }
             }
         }
 
@@ -95,7 +134,7 @@ namespace Starfox.Enemies
             if (targetPlayer == null || isAttacking) return;
 
             float dist = Vector3.Distance(transform.position, targetPlayer.position);
-            bool isFacingPlayer = transform.position.z > targetPlayer.position.z - 2f;
+            bool isFacingPlayer = transform.position.z > targetPlayer.position.z + 4f;
 
             if (isFacingPlayer && dist <= fireRange && Time.time >= nextFireTime)
             {
@@ -113,32 +152,38 @@ namespace Starfox.Enemies
 
             yield return new WaitForSeconds(chargeDuration);
 
-            if (isDead)
+            if (isDead || targetPlayer == null || !IsPlayerAliveAndPlaying() || transform.position.z <= targetPlayer.position.z + 2f)
             {
+                if (chargeVFX != null) chargeVFX.Stop();
                 isAttacking = false;
                 yield break;
             }
 
-            // 2. Fase de tret alternat doble
+            // 2. Fase de tret alternat doble amb predicció d'objectiu
             for (int i = 0; i < shotsPerBurst; i++)
             {
-                if (isDead || targetPlayer == null) break;
+                if (isDead || targetPlayer == null || !IsPlayerAliveAndPlaying()) break;
+                if (transform.position.z <= targetPlayer.position.z + 2f) break;
 
                 Transform activeMuzzle = (i % 2 == 0)
                     ? (leftMuzzle != null ? leftMuzzle : transform)
                     : (rightMuzzle != null ? rightMuzzle : transform);
 
-                Vector3 aimDir = (targetPlayer.position - activeMuzzle.position).normalized;
-                Quaternion rot = Quaternion.LookRotation(aimDir);
-
-                if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(laserPoolKey))
+                Vector3 predictedPos = PredictTargetPosition(activeMuzzle.position, 55f);
+                Vector3 toTarget = predictedPos - activeMuzzle.position;
+                if (toTarget.sqrMagnitude > 0.0001f)
                 {
-                    ObjectPool.Instance.Spawn(laserPoolKey, activeMuzzle.position, rot);
-                }
+                    Quaternion rot = Quaternion.LookRotation(toTarget.normalized);
 
-                if (audioSource != null && laserSFX != null)
-                {
-                    audioSource.PlayOneShot(laserSFX);
+                    if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(laserPoolKey))
+                    {
+                        ObjectPool.Instance.Spawn(laserPoolKey, activeMuzzle.position, rot);
+                    }
+
+                    if (audioSource != null && laserSFX != null)
+                    {
+                        audioSource.PlayOneShot(laserSFX);
+                    }
                 }
 
                 yield return new WaitForSeconds(timeBetweenShots);

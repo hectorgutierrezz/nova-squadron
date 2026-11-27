@@ -30,8 +30,15 @@ namespace Starfox.Enemies
         [SerializeField] private ParticleSystem muzzleVFX;
 
         private Vector3 startPosition;
+        private Quaternion initialTurretRotation = Quaternion.identity;
         private float patrolDirection = 1f;
         private float nextFireTime = 0f;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            if (turretPivot != null) initialTurretRotation = turretPivot.localRotation;
+        }
 
         protected override void Start()
         {
@@ -46,12 +53,15 @@ namespace Starfox.Enemies
             startPosition = initialPosition;
             patrolDirection = 1f;
             nextFireTime = Time.time + Random.Range(1.0f, 2.0f);
+            if (turretPivot != null) turretPivot.localRotation = initialTurretRotation;
+            if (muzzleVFX != null) muzzleVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
         protected override void Update()
         {
-            if (isDead) return;
-            base.Update();
+            if (isDead || !IsPlayerAliveAndPlaying()) return;
+            UpdatePlayerVelocityTracking();
+            if (CheckRailCulling()) return;
 
             HandlePatrol();
             HandleTurretAiming();
@@ -84,22 +94,24 @@ namespace Starfox.Enemies
         {
             if (targetPlayer == null || turretPivot == null) return;
 
-            Vector3 directionToPlayer = targetPlayer.position - turretPivot.position;
+            Vector3 predictedTarget = PredictTargetPosition(turretPivot.position, 55f);
+            Vector3 directionToPlayer = predictedTarget - turretPivot.position;
             if (directionToPlayer.sqrMagnitude < 0.001f) return;
 
             Quaternion targetRot = Quaternion.LookRotation(directionToPlayer);
 
             // A Unity, inclinar el canó cap amunt (+Y) correspon a un angle X negatiu:
-            // així [-maxPitchAngle, -minPitchAngle] permet apuntar fins a +65° amunt i restringeix girar cap al terra.
+            // així [-maxPitchAngle, -minPitchAngle] preserva correctament el signe de minPitchAngle.
             Vector3 euler = targetRot.eulerAngles;
             float pitch = euler.x;
             if (pitch > 180f) pitch -= 360f;
-            float minXRot = -Mathf.Abs(maxPitchAngle);
-            float maxXRot = Mathf.Abs(minPitchAngle);
+            float minXRot = Mathf.Min(-maxPitchAngle, -minPitchAngle);
+            float maxXRot = Mathf.Max(-maxPitchAngle, -minPitchAngle);
             pitch = Mathf.Clamp(pitch, minXRot, maxXRot);
 
             Quaternion clampedRot = Quaternion.Euler(pitch, euler.y, 0f);
-            turretPivot.rotation = Quaternion.Slerp(turretPivot.rotation, clampedRot, turretRotationSpeed * Time.deltaTime);
+            float t = 1f - Mathf.Exp(-turretRotationSpeed * Time.deltaTime);
+            turretPivot.rotation = Quaternion.Slerp(turretPivot.rotation, clampedRot, t);
         }
 
         private void HandleShooting()
@@ -107,7 +119,7 @@ namespace Starfox.Enemies
             if (targetPlayer == null) return;
 
             float dist = Vector3.Distance(transform.position, targetPlayer.position);
-            bool isFacingPlayer = transform.position.z > targetPlayer.position.z - 5f;
+            bool isFacingPlayer = transform.position.z > targetPlayer.position.z + 2f;
 
             if (isFacingPlayer && dist <= fireRange && Time.time >= nextFireTime)
             {
@@ -119,8 +131,11 @@ namespace Starfox.Enemies
         private void FireAscendingShot()
         {
             Transform muzzle = muzzlePoint != null ? muzzlePoint : (turretPivot != null ? turretPivot : transform);
-            Vector3 aimDir = (targetPlayer.position - muzzle.position).normalized;
-            Quaternion rot = Quaternion.LookRotation(aimDir);
+            Vector3 predictedPos = PredictTargetPosition(muzzle.position, 55f);
+            Vector3 toTarget = predictedPos - muzzle.position;
+            if (toTarget.sqrMagnitude < 0.0001f) return;
+
+            Quaternion rot = Quaternion.LookRotation(toTarget.normalized);
 
             if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(projectilePoolKey))
             {
