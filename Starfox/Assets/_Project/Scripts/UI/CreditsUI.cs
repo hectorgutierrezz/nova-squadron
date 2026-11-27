@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using TMPro;
 using Starfox.Core;
 
@@ -51,14 +53,16 @@ namespace Starfox.UI
 
         private void HandleInput()
         {
-            // Accelera amb Espai, W o fletxa amunt
+            bool pointerOverUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+
+            // Accelera amb Espai, W, fletxa amunt o clic fora de botons UI
             isAccelerating = Input.GetKey(KeyCode.Space) ||
                              Input.GetKey(KeyCode.W) ||
                              Input.GetKey(KeyCode.UpArrow) ||
-                             Input.GetMouseButton(0);
+                             (Input.GetMouseButton(0) && !pointerOverUI);
 
             // Tecla ESC o Retorn torna al menú
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             {
                 OnBackClicked();
             }
@@ -71,8 +75,8 @@ namespace Starfox.UI
             float currentSpeed = scrollSpeed * (isAccelerating ? fastScrollMultiplier : 1f);
             scrollContent.anchoredPosition += new Vector2(0f, currentSpeed * Time.unscaledDeltaTime);
 
-            // Bucle suau quan acaba el text
-            if (scrollContent.anchoredPosition.y > resetPositionThreshold)
+            float dynamicThreshold = Mathf.Max(resetPositionThreshold, initialPosition.y + scrollContent.rect.height + 200f);
+            if (scrollContent.anchoredPosition.y > dynamicThreshold)
             {
                 scrollContent.anchoredPosition = initialPosition;
             }
@@ -88,6 +92,11 @@ namespace Starfox.UI
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.LoadMainMenu();
+            }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("MainMenu");
             }
         }
     }

@@ -3,6 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Starfox.Core;
+using Starfox.Player;
+using Starfox.Level;
 
 namespace Starfox.UI
 {
@@ -44,6 +46,7 @@ namespace Starfox.UI
 
         private float targetShieldRatio = 1f;
         private float currentShieldRatio = 1f;
+        private int lastDisplayedShieldPercent = -1;
         private float targetBossHealthRatio = 1f;
         private float currentBossHealthRatio = 1f;
         private bool isBossActive = false;
@@ -69,6 +72,8 @@ namespace Starfox.UI
 
         private void OnEnable()
         {
+            GameEvents.OnGameStateChanged += HandleGameStateChanged;
+            GameEvents.OnPlayerRespawned += HandlePlayerRespawned;
             GameEvents.OnShieldChanged += UpdateShield;
             GameEvents.OnLivesChanged += UpdateLives;
             GameEvents.OnBombsChanged += UpdateBombs;
@@ -82,6 +87,8 @@ namespace Starfox.UI
 
         private void OnDisable()
         {
+            GameEvents.OnGameStateChanged -= HandleGameStateChanged;
+            GameEvents.OnPlayerRespawned -= HandlePlayerRespawned;
             GameEvents.OnShieldChanged -= UpdateShield;
             GameEvents.OnLivesChanged -= UpdateLives;
             GameEvents.OnBombsChanged -= UpdateBombs;
@@ -91,19 +98,78 @@ namespace Starfox.UI
             GameEvents.OnBossSpawned -= ShowBossBar;
             GameEvents.OnBossHealthChanged -= UpdateBossHealth;
             GameEvents.OnBossDefeated -= HideBossBar;
+
+            StopAllCoroutines();
+            checkpointCoroutine = null;
+            damageFlashCoroutine = null;
+            hideBossBarCoroutine = null;
+            isBossActive = false;
+
+            if (damageFlashGroup != null) damageFlashGroup.alpha = 0f;
+            if (checkpointBannerGroup != null) checkpointBannerGroup.alpha = 0f;
+            if (bossContainer != null) bossContainer.SetActive(false);
         }
 
         private void Start()
         {
-            // Sincronitza valors inicials des de GameManager si existeix
+            // Sincronitza tots els valors inicials del HUD
             if (GameManager.Instance != null)
             {
                 UpdateLives(GameManager.Instance.CurrentLives);
+            }
+
+            var health = FindAnyObjectByType<PlayerHealthShield>();
+            if (health != null)
+            {
+                float ratio = health.MaxShield > 0f ? Mathf.Clamp01(health.CurrentShield / health.MaxShield) : 1f;
+                targetShieldRatio = ratio;
+                currentShieldRatio = ratio;
+                UpdateShieldVisuals();
+            }
+
+            var bombWeapon = FindAnyObjectByType<BombWeapon>();
+            if (bombWeapon != null) UpdateBombs(bombWeapon.CurrentBombs);
+
+            var laserWeapon = FindAnyObjectByType<LaserWeapon>();
+            if (laserWeapon != null) UpdateLaserLevel(laserWeapon.CurrentLevel);
+        }
+
+        private void HandleGameStateChanged(GameState state)
+        {
+            if (state == GameState.GameOver || state == GameState.Victory || state == GameState.MainMenu)
+            {
+                HideBossBarImmediate();
+                if (damageFlashCoroutine != null) { StopCoroutine(damageFlashCoroutine); damageFlashCoroutine = null; }
+                if (damageFlashGroup != null) damageFlashGroup.alpha = 0f;
+                if (checkpointCoroutine != null) { StopCoroutine(checkpointCoroutine); checkpointCoroutine = null; }
+                if (checkpointBannerGroup != null) checkpointBannerGroup.alpha = 0f;
+            }
+            else if (state == GameState.Paused)
+            {
+                if (damageFlashGroup != null) damageFlashGroup.alpha = 0f;
+            }
+        }
+
+        private void HandlePlayerRespawned(Vector3 respawnPos)
+        {
+            // Snap immediat de l'escut a 100% per evitar un fals parpelleig crític en passar per <= 25%
+            targetShieldRatio = 1f;
+            currentShieldRatio = 1f;
+            lastDisplayedShieldPercent = -1;
+            UpdateShieldVisuals();
+
+            float bossZ = LevelController.Instance != null ? LevelController.Instance.BossArenaZ : 6375f;
+            if (respawnPos.z < bossZ - 10f)
+            {
+                HideBossBarImmediate();
             }
         }
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
+
             UpdateShieldVisuals();
             UpdateBossVisuals();
         }
@@ -120,7 +186,7 @@ namespace Starfox.UI
 
             if (shieldSlider != null)
             {
-                shieldSlider.value = currentShieldRatio;
+                shieldSlider.normalizedValue = currentShieldRatio;
             }
 
             // Canvi cromàtic dinàmic
@@ -134,10 +200,10 @@ namespace Starfox.UI
                 shieldColor = Color.Lerp(lowShieldColor, midShieldColor, currentShieldRatio * 2f);
             }
 
-            // Parpelleig crític si l'escut està a < 25%
+            // Parpelleig crític només durant Playing (Time.time es congela en Pausa)
             if (currentShieldRatio > 0f && currentShieldRatio <= 0.25f)
             {
-                float flash = Mathf.PingPong(Time.unscaledTime * 4f, 1f);
+                float flash = Mathf.PingPong(Time.time * 4f, 1f);
                 shieldColor = Color.Lerp(shieldColor, Color.white, flash * 0.7f);
             }
 
@@ -148,7 +214,12 @@ namespace Starfox.UI
 
             if (shieldPercentText != null)
             {
-                shieldPercentText.text = $"{Mathf.CeilToInt(currentShieldRatio * 100f)}%";
+                int pct = Mathf.CeilToInt(currentShieldRatio * 100f);
+                if (pct != lastDisplayedShieldPercent)
+                {
+                    lastDisplayedShieldPercent = pct;
+                    shieldPercentText.text = $"{pct}%";
+                }
                 shieldPercentText.color = shieldColor;
             }
         }
@@ -213,6 +284,7 @@ namespace Starfox.UI
                     break;
                 default:
                     laserLevelText.text = $"LASER: LVL {level}";
+                    laserLevelText.color = Color.white;
                     break;
             }
         }
@@ -243,7 +315,12 @@ namespace Starfox.UI
 
             if (bossHealthSlider != null)
             {
-                bossHealthSlider.value = 1f;
+                bossHealthSlider.normalizedValue = 1f;
+            }
+
+            if (bossFillImage != null)
+            {
+                bossFillImage.color = new Color(1f, 0.6f, 0f);
             }
         }
 
@@ -261,7 +338,7 @@ namespace Starfox.UI
 
             if (bossHealthSlider != null)
             {
-                bossHealthSlider.value = currentBossHealthRatio;
+                bossHealthSlider.normalizedValue = currentBossHealthRatio;
             }
 
             if (bossFillImage != null)
@@ -280,9 +357,23 @@ namespace Starfox.UI
             hideBossBarCoroutine = StartCoroutine(FadeOutBossBarRoutine());
         }
 
+        private void HideBossBarImmediate()
+        {
+            isBossActive = false;
+            if (hideBossBarCoroutine != null)
+            {
+                StopCoroutine(hideBossBarCoroutine);
+                hideBossBarCoroutine = null;
+            }
+            if (bossContainer != null)
+            {
+                bossContainer.SetActive(false);
+            }
+        }
+
         private IEnumerator FadeOutBossBarRoutine()
         {
-            yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSeconds(0.8f);
             if (bossContainer != null)
             {
                 bossContainer.SetActive(false);
@@ -321,19 +412,9 @@ namespace Starfox.UI
 
         private void ShowCheckpointNotification(int index)
         {
-            // Si el jugador retrocedeix / reapareix abans de l'arena (tecles 0-2 o respawn CP2), amagar la barra del Boss
-            if (index < 3 && isBossActive)
+            if (index < 3)
             {
-                isBossActive = false;
-                if (hideBossBarCoroutine != null)
-                {
-                    StopCoroutine(hideBossBarCoroutine);
-                    hideBossBarCoroutine = null;
-                }
-                if (bossContainer != null)
-                {
-                    bossContainer.SetActive(false);
-                }
+                HideBossBarImmediate();
             }
 
             if (index == 0 || checkpointBannerGroup == null) return;

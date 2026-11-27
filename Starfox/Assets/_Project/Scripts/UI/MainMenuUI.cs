@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using TMPro;
 using Starfox.Core;
 
@@ -33,16 +34,16 @@ namespace Starfox.UI
 
         private void Awake()
         {
-            if (titleTransform != null)
-            {
-                titleInitialPos = titleTransform.anchoredPosition;
-            }
-
             SetupButtonListeners();
         }
 
         private void Start()
         {
+            if (titleTransform != null)
+            {
+                titleInitialPos = titleTransform.anchoredPosition;
+            }
+
             // Inicialitza sliders a Start() per garantir que AudioManager.Awake() ja s'ha executat
             SetupOptionsSliders();
 
@@ -59,6 +60,11 @@ namespace Starfox.UI
         private void Update()
         {
             AnimateTitle();
+
+            if (optionsPanel != null && optionsPanel.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+            {
+                OnCloseOptionsClicked();
+            }
         }
 
         private void AnimateTitle()
@@ -94,23 +100,20 @@ namespace Starfox.UI
 
         private void SetupOptionsSliders()
         {
-            if (AudioManager.Instance != null)
+            if (masterVolumeSlider != null)
             {
-                if (masterVolumeSlider != null)
-                {
-                    masterVolumeSlider.value = AudioManager.Instance.MasterVolume;
-                    masterVolumeSlider.onValueChanged.AddListener(v => AudioManager.Instance.SetMasterVolume(v));
-                }
-                if (musicVolumeSlider != null)
-                {
-                    musicVolumeSlider.value = AudioManager.Instance.MusicVolume;
-                    musicVolumeSlider.onValueChanged.AddListener(v => AudioManager.Instance.SetMusicVolume(v));
-                }
-                if (sfxVolumeSlider != null)
-                {
-                    sfxVolumeSlider.value = AudioManager.Instance.SFXVolume;
-                    sfxVolumeSlider.onValueChanged.AddListener(v => AudioManager.Instance.SetSFXVolume(v));
-                }
+                if (AudioManager.Instance != null) masterVolumeSlider.SetValueWithoutNotify(AudioManager.Instance.MasterVolume);
+                masterVolumeSlider.onValueChanged.AddListener(v => { if (AudioManager.Instance != null) AudioManager.Instance.SetMasterVolume(v); });
+            }
+            if (musicVolumeSlider != null)
+            {
+                if (AudioManager.Instance != null) musicVolumeSlider.SetValueWithoutNotify(AudioManager.Instance.MusicVolume);
+                musicVolumeSlider.onValueChanged.AddListener(v => { if (AudioManager.Instance != null) AudioManager.Instance.SetMusicVolume(v); });
+            }
+            if (sfxVolumeSlider != null)
+            {
+                if (AudioManager.Instance != null) sfxVolumeSlider.SetValueWithoutNotify(AudioManager.Instance.SFXVolume);
+                sfxVolumeSlider.onValueChanged.AddListener(v => { if (AudioManager.Instance != null) AudioManager.Instance.SetSFXVolume(v); });
             }
         }
 
@@ -121,6 +124,11 @@ namespace Starfox.UI
             {
                 GameManager.Instance.StartNewGame();
             }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("Gameplay");
+            }
         }
 
         public void OnCreditsClicked()
@@ -130,11 +138,22 @@ namespace Starfox.UI
             {
                 GameManager.Instance.LoadCredits();
             }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("Credits");
+            }
         }
 
         public void OnOptionsClicked()
         {
             PlayClickSound();
+            if (AudioManager.Instance != null)
+            {
+                if (masterVolumeSlider != null) masterVolumeSlider.SetValueWithoutNotify(AudioManager.Instance.MasterVolume);
+                if (musicVolumeSlider != null) musicVolumeSlider.SetValueWithoutNotify(AudioManager.Instance.MusicVolume);
+                if (sfxVolumeSlider != null) sfxVolumeSlider.SetValueWithoutNotify(AudioManager.Instance.SFXVolume);
+            }
             if (optionsPanel != null)
             {
                 optionsPanel.SetActive(true);

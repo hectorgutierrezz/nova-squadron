@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using Starfox.Core;
 
 namespace Starfox.UI
@@ -44,10 +45,13 @@ namespace Starfox.UI
             // Inicialitza sliders a Start() per garantir que AudioManager.Awake() ja s'ha executat
             SetupSliders();
 
-            if (pausePanel != null)
+            if (pausePanel != null && (pausePanel == gameObject || transform.IsChildOf(pausePanel.transform)))
             {
-                pausePanel.SetActive(false);
+                Debug.LogWarning("[PauseMenuUI] PauseMenuUI està col·locat dins de pausePanel! Mou-lo a un pare actiu perquè no es dessubscrigui en amagar el panell.");
             }
+
+            GameState current = GameManager.Instance != null ? GameManager.Instance.CurrentState : GameState.Playing;
+            HandleGameStateChanged(current);
         }
 
         private void SetupButtons()
@@ -68,23 +72,20 @@ namespace Starfox.UI
 
         private void SetupSliders()
         {
-            if (AudioManager.Instance != null)
+            if (masterSlider != null)
             {
-                if (masterSlider != null)
-                {
-                    masterSlider.value = AudioManager.Instance.MasterVolume;
-                    masterSlider.onValueChanged.AddListener(v => AudioManager.Instance.SetMasterVolume(v));
-                }
-                if (musicSlider != null)
-                {
-                    musicSlider.value = AudioManager.Instance.MusicVolume;
-                    musicSlider.onValueChanged.AddListener(v => AudioManager.Instance.SetMusicVolume(v));
-                }
-                if (sfxSlider != null)
-                {
-                    sfxSlider.value = AudioManager.Instance.SFXVolume;
-                    sfxSlider.onValueChanged.AddListener(v => AudioManager.Instance.SetSFXVolume(v));
-                }
+                if (AudioManager.Instance != null) masterSlider.SetValueWithoutNotify(AudioManager.Instance.MasterVolume);
+                masterSlider.onValueChanged.AddListener(v => { if (AudioManager.Instance != null) AudioManager.Instance.SetMasterVolume(v); });
+            }
+            if (musicSlider != null)
+            {
+                if (AudioManager.Instance != null) musicSlider.SetValueWithoutNotify(AudioManager.Instance.MusicVolume);
+                musicSlider.onValueChanged.AddListener(v => { if (AudioManager.Instance != null) AudioManager.Instance.SetMusicVolume(v); });
+            }
+            if (sfxSlider != null)
+            {
+                if (AudioManager.Instance != null) sfxSlider.SetValueWithoutNotify(AudioManager.Instance.SFXVolume);
+                sfxSlider.onValueChanged.AddListener(v => { if (AudioManager.Instance != null) AudioManager.Instance.SetSFXVolume(v); });
             }
         }
 
@@ -92,7 +93,7 @@ namespace Starfox.UI
         {
             bool isPaused = (newState == GameState.Paused);
 
-            if (pausePanel != null)
+            if (pausePanel != null && pausePanel != gameObject && !transform.IsChildOf(pausePanel.transform))
             {
                 pausePanel.SetActive(isPaused);
             }
@@ -110,7 +111,13 @@ namespace Starfox.UI
             }
             else if (newState == GameState.Playing)
             {
-                Cursor.lockState = CursorLockMode.None; // Permet moviment ratolí per mirar/apuntar
+                // Amagar el cursor del SO durant el joc perquè no es superposi al doble reticle
+                Cursor.lockState = CursorLockMode.Confined;
+                Cursor.visible = false;
+            }
+            else
+            {
+                Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
         }
@@ -131,6 +138,11 @@ namespace Starfox.UI
             {
                 GameManager.Instance.RestartCurrentGame();
             }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
         }
 
         public void OnMainMenuClicked()
@@ -139,6 +151,11 @@ namespace Starfox.UI
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.LoadMainMenu();
+            }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("MainMenu");
             }
         }
 

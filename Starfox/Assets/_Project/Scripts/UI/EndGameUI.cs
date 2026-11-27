@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using TMPro;
 using Starfox.Core;
 
@@ -44,6 +45,19 @@ namespace Starfox.UI
         private void OnDisable()
         {
             GameEvents.OnGameStateChanged -= HandleGameStateChanged;
+            if (showPanelCoroutine != null)
+            {
+                StopCoroutine(showPanelCoroutine);
+                showPanelCoroutine = null;
+            }
+        }
+
+        private void Start()
+        {
+            if (GameManager.Instance != null)
+            {
+                HandleGameStateChanged(GameManager.Instance.CurrentState);
+            }
         }
 
         private void HideAllPanels()
@@ -123,6 +137,11 @@ namespace Starfox.UI
             {
                 GameManager.Instance.RestartCurrentGame();
             }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
         }
 
         public void OnCreditsClicked()
@@ -132,6 +151,11 @@ namespace Starfox.UI
             {
                 GameManager.Instance.LoadCredits();
             }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("Credits");
+            }
         }
 
         public void OnMainMenuClicked()
@@ -140,6 +164,11 @@ namespace Starfox.UI
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.LoadMainMenu();
+            }
+            else
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene("MainMenu");
             }
         }
 
