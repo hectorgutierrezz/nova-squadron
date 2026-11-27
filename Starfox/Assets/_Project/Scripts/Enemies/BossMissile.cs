@@ -30,13 +30,21 @@ namespace Starfox.Enemies
         private AudioSource audioSource;
         private bool isExploded = false;
         private float lifeTimer = 0f;
+        private float maxHealth = 15f;
 
         public bool IsDead => isExploded;
         public float CurrentHealth => health;
-        public float MaxHealth => 15f;
+        public float MaxHealth => maxHealth;
 
         private void Awake()
         {
+            maxHealth = Mathf.Max(1f, health);
+
+            if (TryGetComponent<Collider>(out var col))
+            {
+                col.isTrigger = true;
+            }
+
             audioSource = GetComponent<AudioSource>();
             if (audioSource == null)
             {
@@ -67,7 +75,8 @@ namespace Starfox.Enemies
 
         private void Update()
         {
-            if (isExploded) return;
+            if (isExploded || Time.timeScale <= 0f) return;
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
             lifeTimer += Time.deltaTime;
             if (lifeTimer >= maxLifetime)
@@ -76,12 +85,15 @@ namespace Starfox.Enemies
                 return;
             }
 
-            // Guiatge suau cap a la posició del jugador
+            // Guiatge suau cap a la posició del jugador (amb guarda contra vector nul)
             if (playerTarget != null)
             {
-                Vector3 targetDir = (playerTarget.position - transform.position).normalized;
-                Quaternion targetRot = Quaternion.LookRotation(targetDir);
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, turnRate * Time.deltaTime);
+                Vector3 toTarget = playerTarget.position - transform.position;
+                if (toTarget.sqrMagnitude > 0.0001f)
+                {
+                    Quaternion targetRot = Quaternion.LookRotation(toTarget.normalized);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, turnRate * Time.deltaTime);
+                }
             }
 
             // Desplaçament continu endavant
@@ -90,9 +102,9 @@ namespace Starfox.Enemies
 
         public void TakeDamage(float amount)
         {
-            if (isExploded) return;
+            if (isExploded || amount <= 0f) return;
 
-            health -= amount;
+            health = Mathf.Max(0f, health - amount);
             if (health <= 0f)
             {
                 Detonate(hitPlayer: false);
@@ -108,9 +120,16 @@ namespace Starfox.Enemies
                 var playerHealth = other.GetComponentInParent<PlayerHealthShield>();
                 if (playerHealth != null)
                 {
+                    if (playerHealth.IsDead) return;
                     playerHealth.TakeSolidCollisionDamage(damage);
                 }
                 Detonate(hitPlayer: true);
+                return;
+            }
+
+            if (!other.isTrigger && (other.CompareTag("Obstacle") || other.CompareTag("Building") || other.CompareTag("Environment")))
+            {
+                Detonate(hitPlayer: false);
             }
         }
 
@@ -127,7 +146,10 @@ namespace Starfox.Enemies
 
             if (explosionSFX != null)
             {
-                AudioSource.PlayClipAtPoint(explosionSFX, transform.position, 1f);
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySFXAtPosition(explosionSFX, transform.position, 1f);
+                else
+                    AudioSource.PlayClipAtPoint(explosionSFX, transform.position, 1f);
             }
 
             if (hitPlayer && CameraShake.Instance != null)

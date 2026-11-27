@@ -56,12 +56,17 @@ namespace Starfox.Enemies
             if (beamLineRenderer != null) beamLineRenderer.enabled = false;
         }
 
+        private void OnDisable()
+        {
+            StopBeam();
+        }
+
         /// <summary>
         /// Inicia la seqüència telegrafiada de tret làser.
         /// </summary>
         public void FireTelegraphedBeam(Transform playerTarget)
         {
-            if (isFiring) return;
+            if (isFiring || !isActiveAndEnabled) return;
             StartCoroutine(BeamSequenceRoutine(playerTarget));
         }
 
@@ -69,7 +74,7 @@ namespace Starfox.Enemies
         {
             isFiring = true;
 
-            // 1. Fase de Càrrega i Telegrafia (avís visual + sonor)
+            // 1. Fase de Càrrega i Telegrafia (avís visual + sonor orientant el canó cap a l'objectiu)
             if (chargeParticles != null) chargeParticles.Play();
             if (audioSource != null && chargeSFX != null) audioSource.PlayOneShot(chargeSFX);
 
@@ -79,10 +84,23 @@ namespace Starfox.Enemies
             }
 
             float chargeTimer = 0f;
+            Vector3 lockedAimDirection = transform.forward;
             while (chargeTimer < chargeDuration)
             {
+                if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing))
+                {
+                    yield return null;
+                    continue;
+                }
+
                 chargeTimer += Time.deltaTime;
                 Vector3 aimPos = target != null ? target.position : transform.position + transform.forward * beamLength;
+                Vector3 toAim = aimPos - transform.position;
+                if (toAim.sqrMagnitude > 0.001f)
+                {
+                    lockedAimDirection = toAim.normalized;
+                    transform.rotation = Quaternion.LookRotation(lockedAimDirection, Vector3.up);
+                }
 
                 if (chargeLineRenderer != null)
                 {
@@ -96,27 +114,35 @@ namespace Starfox.Enemies
             if (chargeLineRenderer != null) chargeLineRenderer.enabled = false;
             if (chargeParticles != null) chargeParticles.Stop();
 
-            // 2. Fase de Tret Potent amb Escombrat
+            // 2. Fase de Tret Potent amb Escombrat monòton (-sweepAngle/2 -> +sweepAngle/2) centrat en la direcció telegrafiada
             if (firingMuzzleParticles != null) firingMuzzleParticles.Play();
             if (audioSource != null && fireSFX != null) audioSource.PlayOneShot(fireSFX);
             if (beamLineRenderer != null) beamLineRenderer.enabled = true;
 
             if (CameraShake.Instance != null)
             {
-                CameraShake.Instance.Shake(0.25f, fireDuration);
+                CameraShake.Instance.Shake(fireDuration, 0.25f);
             }
 
             float fireTimer = 0f;
-            Quaternion baseRot = transform.localRotation;
+            float safeFireDuration = Mathf.Max(0.05f, fireDuration);
+            Quaternion lockedLocalRot = transform.localRotation;
 
-            while (fireTimer < fireDuration)
+            while (fireTimer < safeFireDuration)
             {
-                fireTimer += Time.deltaTime;
-                float progress = fireTimer / fireDuration;
+                if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing))
+                {
+                    yield return null;
+                    continue;
+                }
 
-                // Escombrat d'esquerra a dreta en l'eix Y local
-                float angle = Mathf.Sin(progress * Mathf.PI) * sweepAngle - (sweepAngle * 0.5f);
-                transform.localRotation = baseRot * Quaternion.Euler(0f, angle, 0f);
+                fireTimer += Time.deltaTime;
+                float progress = Mathf.Clamp01(fireTimer / safeFireDuration);
+
+                // Escombrat suau i monòton d'esquerra a dreta amb Ease-In / Ease-Out
+                float eased = progress * progress * (3f - 2f * progress);
+                float angle = Mathf.Lerp(-sweepAngle * 0.5f, sweepAngle * 0.5f, eased);
+                transform.localRotation = lockedLocalRot * Quaternion.Euler(0f, angle, 0f);
 
                 Vector3 startPos = transform.position;
                 Vector3 endPos = startPos + transform.forward * beamLength;
@@ -144,7 +170,7 @@ namespace Starfox.Enemies
                             var playerHealth = col.GetComponentInParent<PlayerHealthShield>();
                             if (playerHealth != null)
                             {
-                                playerHealth.TakeSolidCollisionDamage(damagePerSecond * Time.deltaTime);
+                                playerHealth.TakeContinuousDamage(damagePerSecond * Time.deltaTime, isSolidCollision: true);
                             }
                             break;
                         }
@@ -167,7 +193,7 @@ namespace Starfox.Enemies
             }
 
             // 3. Finalització i retorn a repòs
-            transform.localRotation = baseRot;
+            transform.localRotation = initialLocalRotation;
             if (beamLineRenderer != null) beamLineRenderer.enabled = false;
             if (firingMuzzleParticles != null) firingMuzzleParticles.Stop();
 

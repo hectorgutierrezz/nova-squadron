@@ -33,12 +33,16 @@ namespace Starfox.Enemies
         public event Action<BossWeakpoint, float> OnWeakpointDamaged;
         public event Action<BossWeakpoint> OnWeakpointDestroyed;
 
+        private static readonly int BaseColorPropId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorPropId = Shader.PropertyToID("_Color");
+
         private Collider col;
         private Color originalColor = Color.white;
         private bool hasCachedInitialColor = false;
         private bool isVulnerable = true;
         private Coroutine flashCoroutine;
         private AudioSource audioSource;
+        private MaterialPropertyBlock propBlock;
 
         public string WeakpointName => weakpointName;
         public float MaxHealth => maxHealth;
@@ -78,13 +82,41 @@ namespace Starfox.Enemies
             if (hasCachedInitialColor) return;
             if (targetRenderer == null)
             {
-                targetRenderer = GetComponentInChildren<Renderer>();
+                Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] != null && !(renderers[i] is ParticleSystemRenderer) && !(renderers[i] is TrailRenderer))
+                    {
+                        targetRenderer = renderers[i];
+                        break;
+                    }
+                }
             }
-            if (targetRenderer != null)
+            if (targetRenderer != null && targetRenderer.sharedMaterial != null)
             {
-                originalColor = targetRenderer.material.color;
+                Material shared = targetRenderer.sharedMaterial;
+                originalColor = shared.HasProperty(BaseColorPropId)
+                    ? shared.GetColor(BaseColorPropId)
+                    : (shared.HasProperty(ColorPropId) ? shared.GetColor(ColorPropId) : Color.white);
+                propBlock ??= new MaterialPropertyBlock();
                 hasCachedInitialColor = true;
             }
+        }
+
+        private void ApplyFlashColor(Color color)
+        {
+            if (targetRenderer == null || targetRenderer.sharedMaterial == null) return;
+            propBlock ??= new MaterialPropertyBlock();
+            targetRenderer.GetPropertyBlock(propBlock);
+            if (targetRenderer.sharedMaterial.HasProperty(BaseColorPropId)) propBlock.SetColor(BaseColorPropId, color);
+            if (targetRenderer.sharedMaterial.HasProperty(ColorPropId)) propBlock.SetColor(ColorPropId, color);
+            targetRenderer.SetPropertyBlock(propBlock);
+        }
+
+        private void ClearFlashColor()
+        {
+            if (targetRenderer == null) return;
+            targetRenderer.SetPropertyBlock(null);
         }
 
         public void SetVulnerable(bool vulnerable)
@@ -94,7 +126,7 @@ namespace Starfox.Enemies
 
         public void TakeDamage(float amount)
         {
-            if (isDestroyed) return;
+            if (isDestroyed || amount <= 0f) return;
 
             if (!isVulnerable)
             {
@@ -111,8 +143,15 @@ namespace Starfox.Enemies
             if (hitSparksVFX != null) hitSparksVFX.Play();
             if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
 
-            if (flashCoroutine != null) StopCoroutine(flashCoroutine);
-            flashCoroutine = StartCoroutine(HitFlashRoutine());
+            if (currentHealth > 0f)
+            {
+                if (flashCoroutine != null) StopCoroutine(flashCoroutine);
+                flashCoroutine = StartCoroutine(HitFlashRoutine());
+            }
+            else
+            {
+                ClearFlashColor();
+            }
 
             OnWeakpointDamaged?.Invoke(this, appliedDamage);
 
@@ -127,12 +166,9 @@ namespace Starfox.Enemies
             CacheOriginalColorIfNeeded();
             if (targetRenderer != null)
             {
-                targetRenderer.material.color = hitFlashColor;
+                ApplyFlashColor(hitFlashColor);
                 yield return new WaitForSeconds(hitFlashDuration);
-                if (targetRenderer != null && hasCachedInitialColor)
-                {
-                    targetRenderer.material.color = originalColor;
-                }
+                ClearFlashColor();
             }
             flashCoroutine = null;
         }
@@ -172,11 +208,10 @@ namespace Starfox.Enemies
             isDestroyed = false;
             currentHealth = maxHealth;
             if (col != null) col.enabled = true;
-            if (persistentDamageFireVFX != null) persistentDamageFireVFX.Stop();
-            if (targetRenderer != null && hasCachedInitialColor)
-            {
-                targetRenderer.material.color = originalColor;
-            }
+            if (hitSparksVFX != null) hitSparksVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (destructionExplosionVFX != null) destructionExplosionVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (persistentDamageFireVFX != null) persistentDamageFireVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ClearFlashColor();
         }
     }
 }

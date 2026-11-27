@@ -74,14 +74,20 @@ namespace Starfox.Enemies
 
         private BossPhase currentPhase = BossPhase.Dormant;
         private Transform playerShip;
+        private PlayerHealthShield playerHealth;
         private Vector3 initialLocalPosition;
+        private Quaternion initialRotation = Quaternion.Euler(0f, 180f, 0f);
         private Vector3 initialScale = Vector3.one;
+        private Transform finalExplosionInitialParent;
+        private Vector3 finalExplosionInitialLocalPos;
         private AudioSource audioSource;
 
+        private float hoverTime = 0f;
         private float laserTimer = 0f;
         private float missileTimer = 0f;
         private float beamTimer = 0f;
         private bool isEnraged = false;
+        private bool isCoreExposed = false;
 
         public BossPhase CurrentPhase => currentPhase;
         public float CurrentHealth => currentHealth;
@@ -91,8 +97,15 @@ namespace Starfox.Enemies
         private void Awake()
         {
             initialLocalPosition = transform.position;
+            initialRotation = transform.rotation;
             initialScale = transform.localScale;
             currentHealth = maxHealth;
+
+            if (finalMassiveExplosionVFX != null)
+            {
+                finalExplosionInitialParent = finalMassiveExplosionVFX.transform.parent;
+                finalExplosionInitialLocalPos = finalMassiveExplosionVFX.transform.localPosition;
+            }
 
             // Guardar valors originals de cadència per restaurar-los exactament en ResetBoss()
             originalLaserBurstInterval = laserBurstInterval;
@@ -118,7 +131,11 @@ namespace Starfox.Enemies
         private void Start()
         {
             var player = FindAnyObjectByType<PlayerShipController>();
-            if (player != null) playerShip = player.transform;
+            if (player != null)
+            {
+                playerShip = player.transform;
+                playerHealth = player.GetComponent<PlayerHealthShield>();
+            }
 
             // Subscripció als punts dèbils (dany en temps real i destrucció)
             if (leftWingWeakpoint != null)
@@ -159,12 +176,17 @@ namespace Starfox.Enemies
 
         private void Update()
         {
-            if (currentPhase == BossPhase.Dormant || currentPhase == BossPhase.Defeated)
+            if (currentPhase == BossPhase.Dormant || currentPhase == BossPhase.Intro || currentPhase == BossPhase.Defeated)
             {
                 return;
             }
 
+            if (Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
+            {
+                return;
+            }
+            if (playerHealth != null && playerHealth.IsDead)
             {
                 return;
             }
@@ -177,16 +199,20 @@ namespace Starfox.Enemies
         private void UpdateBossMovement()
         {
             float speedMultiplier = isEnraged ? 1.6f : 1.0f;
-            float time = Time.time * hoverSpeed * speedMultiplier;
+            // Acumular hoverTime contínuament evita el salt de fase sobtat en entrar en Enraged
+            hoverTime += Time.deltaTime * hoverSpeed * speedMultiplier;
 
             // Patró en 8 / Lissajous per donar presència viva i dinàmica
-            float offsetX = Mathf.Sin(time) * hoverWidth;
-            float offsetY = Mathf.Cos(time * 2f) * hoverHeight;
-            float tiltZ = -Mathf.Cos(time) * tiltAngle;
+            float offsetX = Mathf.Sin(hoverTime) * hoverWidth;
+            float offsetY = Mathf.Cos(hoverTime * 2f) * hoverHeight;
+            float tiltZ = -Mathf.Cos(hoverTime) * tiltAngle;
 
             Vector3 targetPos = initialLocalPosition + new Vector3(offsetX, offsetY, 0f);
-            transform.position = Vector3.Lerp(transform.position, targetPos, Time.deltaTime * 3f);
-            transform.rotation = Quaternion.Euler(0f, 180f, tiltZ);
+            float t = 1f - Mathf.Exp(-3f * Time.deltaTime);
+            transform.position = Vector3.Lerp(transform.position, targetPos, t);
+
+            Quaternion targetRot = initialRotation * Quaternion.AngleAxis(tiltZ, Vector3.forward);
+            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, t);
         }
         #endregion
 
@@ -213,7 +239,7 @@ namespace Starfox.Enemies
             }
 
             // Feix làser escombrat (només actiu quan el nucli està exposat o en rage)
-            if (currentPhase >= BossPhase.Phase2_CoreExposed && sweepLaserBeam != null && !sweepLaserBeam.IsFiring)
+            if (isCoreExposed && sweepLaserBeam != null && !sweepLaserBeam.IsFiring)
             {
                 if (beamTimer >= sweepBeamInterval)
                 {
@@ -232,6 +258,7 @@ namespace Starfox.Enemies
         private void FireLaserBursts()
         {
             if (laserFirePoints == null || laserFirePoints.Length == 0) return;
+            if (ObjectPool.Instance == null || !ObjectPool.Instance.HasPool("EnemyLaser")) return;
 
             for (int i = 0; i < laserFirePoints.Length; i++)
             {
@@ -242,17 +269,13 @@ namespace Starfox.Enemies
                 Vector3 toTarget = targetPos - fp.position;
                 Vector3 shootDir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : fp.forward;
 
-                if (ObjectPool.Instance != null)
-                {
-                    ObjectPool.Instance.Spawn("EnemyLaser", fp.position, Quaternion.LookRotation(shootDir));
-                }
-                // EnemyLaserProjectile es desplaça sol per transform.forward — no cal Launch()
+                ObjectPool.Instance.Spawn("EnemyLaser", fp.position, Quaternion.LookRotation(shootDir));
             }
         }
 
         private void LaunchMissiles()
         {
-            if (bossMissilePrefab == null || missileLaunchPoints == null) return;
+            if (bossMissilePrefab == null || missileLaunchPoints == null || missileLaunchPoints.Length == 0) return;
 
             int count = isEnraged ? missileLaunchPoints.Length : 1;
             for (int i = 0; i < count; i++)
@@ -273,15 +296,15 @@ namespace Starfox.Enemies
 
             currentPhase = BossPhase.Phase1_Wings;
             currentHealth = maxHealth;
+            isCoreExposed = false;
 
             // Activar vulnerabilitat de les ales i mantenir el nucli protegit fins abatre-les
             if (leftWingWeakpoint != null) leftWingWeakpoint.SetVulnerable(true);
             if (rightWingWeakpoint != null) rightWingWeakpoint.SetVulnerable(true);
             if (coreWeakpoint != null) coreWeakpoint.SetVulnerable(false);
 
-            RecalculateBossHealth();
             GameEvents.TriggerBossSpawned(bossDisplayName, maxHealth);
-            GameEvents.TriggerBossHealthChanged(currentHealth, maxHealth);
+            RecalculateBossHealth();
 
             bool leftDown = leftWingWeakpoint == null || leftWingWeakpoint.IsDestroyed;
             bool rightDown = rightWingWeakpoint == null || rightWingWeakpoint.IsDestroyed;
@@ -292,7 +315,7 @@ namespace Starfox.Enemies
 
             if (CameraShake.Instance != null)
             {
-                CameraShake.Instance.Shake(0.4f, 0.6f);
+                CameraShake.Instance.Shake(0.6f, 0.4f);
             }
         }
 
@@ -345,13 +368,15 @@ namespace Starfox.Enemies
 
         private void HandleSubsystemDestroyed(BossWeakpoint wp)
         {
+            if (currentPhase == BossPhase.Dormant || currentPhase == BossPhase.Defeated) return;
+
             RecalculateBossHealth();
 
-            // Comprovar si totes dues ales estan abatudes per exposar el nucli
+            // Comprovar si totes dues ales estan abatudes per exposar el nucli (fins i tot si ja ha entrat a Phase3_Enraged!)
             bool leftDown = leftWingWeakpoint == null || leftWingWeakpoint.IsDestroyed;
             bool rightDown = rightWingWeakpoint == null || rightWingWeakpoint.IsDestroyed;
 
-            if (leftDown && rightDown && currentPhase == BossPhase.Phase1_Wings)
+            if (leftDown && rightDown && !isCoreExposed)
             {
                 ExposeCorePhase();
             }
@@ -359,7 +384,11 @@ namespace Starfox.Enemies
 
         private void ExposeCorePhase()
         {
-            currentPhase = BossPhase.Phase2_CoreExposed;
+            isCoreExposed = true;
+            if (currentPhase < BossPhase.Phase2_CoreExposed)
+            {
+                currentPhase = BossPhase.Phase2_CoreExposed;
+            }
 
             // Col·lapse de l'escut central i exposició del nucli al dany
             if (coreShieldVisual != null)
@@ -379,6 +408,7 @@ namespace Starfox.Enemies
 
         private void EnterEnragedPhase()
         {
+            if (isEnraged) return;
             isEnraged = true;
             currentPhase = BossPhase.Phase3_Enraged;
 
@@ -393,12 +423,13 @@ namespace Starfox.Enemies
 
             if (CameraShake.Instance != null)
             {
-                CameraShake.Instance.Shake(0.6f, 0.8f);
+                CameraShake.Instance.Shake(0.8f, 0.55f);
             }
         }
 
         private void HandleCoreDestroyed(BossWeakpoint core)
         {
+            if (currentPhase == BossPhase.Dormant || currentPhase == BossPhase.Defeated) return;
             currentHealth = 0f;
             GameEvents.TriggerBossHealthChanged(0f, maxHealth);
             StartCoroutine(EpicDestructionSequence());
@@ -415,17 +446,32 @@ namespace Starfox.Enemies
         #endregion
 
         #region Seqüència No Instantània de Destrucció (Illusion of Life)
+        private void CleanupBossHazards()
+        {
+            BossMissile[] missiles = FindObjectsByType<BossMissile>(FindObjectsSortMode.None);
+            for (int i = 0; i < missiles.Length; i++)
+            {
+                if (missiles[i] != null) Destroy(missiles[i].gameObject);
+            }
+
+            EnemyLaserProjectile[] lasers = FindObjectsByType<EnemyLaserProjectile>(FindObjectsSortMode.None);
+            for (int i = 0; i < lasers.Length; i++)
+            {
+                if (lasers[i] != null && lasers[i].gameObject.activeSelf) lasers[i].ForceReturnToPool();
+            }
+        }
+
         private IEnumerator EpicDestructionSequence()
         {
             currentPhase = BossPhase.Defeated;
 
-            // Aturar qualsevol feix làser actiu
+            // Aturar feix làser i netejar míssils/projectils enemics perquè el jugador no pugui morir durant la victòria
             if (sweepLaserBeam != null) sweepLaserBeam.StopBeam();
+            CleanupBossHazards();
 
-            // Breu alentiment cinemàtic d'impacte
-            Time.timeScale = 0.35f;
-            yield return new WaitForSecondsRealtime(0.4f);
-            Time.timeScale = 1f;
+            // Breu alentiment cinemàtic centralitzat a GameFeelHelper (respecta la Pausa!)
+            GameFeelHelper.TriggerHitStop(0.4f, 0.35f);
+            yield return new WaitForSeconds(0.15f);
 
             // 1. Cascada de multi-explosions localitzades al llarg de l'estructura
             int burstCount = explosionBurstPoints != null && explosionBurstPoints.Length > 0 ? explosionBurstPoints.Length : 6;
@@ -459,22 +505,26 @@ namespace Starfox.Enemies
                 yield return new WaitForSeconds(0.45f);
             }
 
-            // 2. Gran Detonació Cataclísmica Final
+            // 2. Gran Detonació Cataclísmica Final (sense destruir la instància d'escena per permetre ResetBoss!)
             if (finalMassiveExplosionVFX != null)
             {
-                finalMassiveExplosionVFX.transform.parent = null;
-                finalMassiveExplosionVFX.Play();
-                Destroy(finalMassiveExplosionVFX.gameObject, 5f);
+                finalMassiveExplosionVFX.transform.SetParent(null, true);
+                finalMassiveExplosionVFX.transform.position = transform.position;
+                finalMassiveExplosionVFX.Clear(true);
+                finalMassiveExplosionVFX.Play(true);
             }
 
             if (finalDetonationSFX != null)
             {
-                AudioSource.PlayClipAtPoint(finalDetonationSFX, transform.position, 1f);
+                if (AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySFXAtPosition(finalDetonationSFX, transform.position, 1f);
+                else
+                    AudioSource.PlayClipAtPoint(finalDetonationSFX, transform.position, 1f);
             }
 
             if (CameraShake.Instance != null)
             {
-                CameraShake.Instance.Shake(0.85f, 1.2f);
+                CameraShake.Instance.Shake(1.2f, 0.85f);
             }
 
             // 3. Desaparició gradual en caiguda
@@ -484,7 +534,7 @@ namespace Starfox.Enemies
             {
                 fadeOutTimer += Time.deltaTime;
                 transform.position += (Vector3.down * 15f + Vector3.forward * 10f) * Time.deltaTime;
-                transform.localScale = Vector3.Lerp(startScale, Vector3.zero, fadeOutTimer / 1.0f);
+                transform.localScale = Vector3.Lerp(startScale, Vector3.zero, Mathf.Clamp01(fadeOutTimer / 1.0f));
                 yield return null;
             }
 
@@ -502,10 +552,13 @@ namespace Starfox.Enemies
         {
             StopAllCoroutines();
             if (sweepLaserBeam != null) sweepLaserBeam.StopBeam();
+            CleanupBossHazards();
 
             currentPhase = BossPhase.Dormant;
             currentHealth = maxHealth;
             isEnraged = false;
+            isCoreExposed = false;
+            hoverTime = 0f;
             laserTimer = 0f;
             missileTimer = 0f;
             beamTimer = 0f;
@@ -514,12 +567,23 @@ namespace Starfox.Enemies
             laserBurstInterval = originalLaserBurstInterval;
             missileInterval = originalMissileInterval;
             sweepBeamInterval = originalSweepBeamInterval;
-            // Salvaguarda: assegurar que el timeScale no queda bloquejat si la seqüència de mort va ser interrompuda
-            Time.timeScale = 1f;
+
+            if (GameFeelHelper.Instance != null) GameFeelHelper.Instance.CancelTimeScaleEffect();
+            if (GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing)
+            {
+                Time.timeScale = 1f;
+            }
 
             transform.position = initialLocalPosition;
             transform.localScale = initialScale;
-            transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            transform.rotation = initialRotation;
+
+            if (finalMassiveExplosionVFX != null)
+            {
+                finalMassiveExplosionVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                finalMassiveExplosionVFX.transform.SetParent(finalExplosionInitialParent, false);
+                finalMassiveExplosionVFX.transform.localPosition = finalExplosionInitialLocalPos;
+            }
 
             if (coreShieldVisual != null) coreShieldVisual.SetActive(true);
             if (criticalSmokeVFX != null) criticalSmokeVFX.Stop();
