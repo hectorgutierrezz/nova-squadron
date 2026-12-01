@@ -4,10 +4,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Gestiona la maniobra del Barrel Roll (doble gir ràpid sobre l'eix Z local)
-    /// proporcionant una finestra d'invulnerabilitat temporal davant projectils.
-    /// </summary>
     [DefaultExecutionOrder(-15)]
     public class BarrelRoll : MonoBehaviour
     {
@@ -80,7 +76,7 @@ namespace Starfox.Player
             if (Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Si hi ha un Barrel Roll en curs, actualitzar-lo aquí abans de PlayerShipController (-10) sense lag de corrutina
+            // El gir s'actualitza aquí, abans que PlayerShipController (ordre -10), per evitar el retard d'una corrutina
             if (isRolling)
             {
                 float safeDuration = Mathf.Max(0.05f, rollDuration);
@@ -103,11 +99,11 @@ namespace Starfox.Player
                 return;
             }
 
-            // Activació amb la tecla Espai
+            // Espai: barrel roll
             if (Input.GetKeyDown(KeyCode.Space) && CanRoll())
             {
                 float hInput = Input.GetAxisRaw("Horizontal");
-                StartRoll(hInput < 0 ? 1 : -1); // 1: Esquerra, -1: Dreta
+                StartRoll(hInput < 0 ? 1 : -1); // 1: esquerra, -1: dreta
             }
         }
 

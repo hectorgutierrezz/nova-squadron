@@ -3,10 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Component que manté les referències de la jerarquia interna de la nau Arwing
-    /// per a animacions de rotació (banking/pitch), barrel roll, sortides de làser i partícules.
-    /// </summary>
     public class ArwingShipHierarchy : MonoBehaviour
     {
         [Header("Contenidor visual (animacions locals i barrel roll)")]
@@ -27,7 +23,6 @@ namespace Starfox.Player
         [SerializeField] private ParticleSystem leftEngineVFX;
         [SerializeField] private ParticleSystem rightEngineVFX;
 
-        // Getters públics per als sistemes de moviment i armes
         public Transform VisualsContainer => visualsContainer != null ? visualsContainer : transform;
         public Transform Hull => hull;
         public Transform LeftWing => leftWing;
@@ -42,7 +37,7 @@ namespace Starfox.Player
 
         private void Reset()
         {
-            // Auto-assignació dels nodes estàndard documentats a ARWING_SETUP.md
+            // Assigna automàticament els nodes descrits a ARWING_SETUP.md
             if (visualsContainer == null) visualsContainer = transform.Find("Visuals");
             if (hull == null) hull = transform.Find("Visuals/Hull");
             if (leftWing == null) leftWing = transform.Find("Visuals/LeftWing");

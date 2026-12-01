@@ -3,11 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Enemic 2: Vehicle Terrestre (Hovertank / Rover).
-    /// Avança o patrulla per la superfície inferior del canó/carretera, orienta el seu canó
-    /// superior cap a l'alçada del jugador i dispara projectils ascendents terra-aire.
-    /// </summary>
     public class GroundVehicleEnemy : EnemyBase
     {
         [Header("Patrulla Terrestre")]
@@ -72,7 +67,7 @@ namespace Starfox.Enemies
         {
             Vector3 pos = transform.position;
 
-            // Moviment lateral de patrulla entre els límits de la carretera
+            // Patrulla lateral entre els límits de la carretera
             pos.x += patrolDirection * patrolSpeed * Time.deltaTime;
             pos.z += forwardSpeed * Time.deltaTime;
 
@@ -101,7 +96,7 @@ namespace Starfox.Enemies
             Quaternion targetRot = Quaternion.LookRotation(directionToPlayer);
 
             // A Unity, inclinar el canó cap amunt (+Y) correspon a un angle X negatiu:
-            // així [-maxPitchAngle, -minPitchAngle] preserva correctament el signe de minPitchAngle.
+            // així [-maxPitchAngle, -minPitchAngle] conserva el signe de minPitchAngle
             Vector3 euler = targetRot.eulerAngles;
             float pitch = euler.x;
             if (pitch > 180f) pitch -= 360f;

@@ -3,10 +3,6 @@ using Starfox.Player;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Implementa les tecles de debug '0', '1', '2' i '3' exigides a l'enunciat (PDF, pàg. 3)
-    /// per saltar directament a l'inici, al primer o segon checkpoint, o al Boss final.
-    /// </summary>
     public class DebugHotkeys : MonoBehaviour
     {
         [Header("Activar tecles de debug")]
@@ -26,22 +22,22 @@ namespace Starfox.Core
         {
             if (!enableHotkeys) return;
 
-            // Tecla 0: Inici del Nivell
+            // Tecla 0: inici del nivell
             if (Input.GetKeyDown(KeyCode.Alpha0) || Input.GetKeyDown(KeyCode.Keypad0))
             {
                 ExecuteCheckpointJump(0, "Inici del Nivell");
             }
-            // Tecla 1: Checkpoint 1
+            // Tecla 1: checkpoint 1
             else if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
             {
                 ExecuteCheckpointJump(1, "Checkpoint 1");
             }
-            // Tecla 2: Checkpoint 2
+            // Tecla 2: checkpoint 2
             else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
             {
                 ExecuteCheckpointJump(2, "Checkpoint 2");
             }
-            // Tecla 3: Combat contra el Boss Final
+            // Tecla 3: combat contra el boss
             else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
             {
                 ExecuteCheckpointJump(3, "Boss Final Arena");
@@ -58,7 +54,7 @@ namespace Starfox.Core
 
             bool wasGameOver = GameManager.Instance != null && (GameManager.Instance.CurrentLives <= 0 || GameManager.Instance.CurrentState == GameState.GameOver);
 
-            // Si el joc estava en GameOver/Victory/Pausat o amb una reaparició pendent, restablir estat jugable
+            // Si el joc estava acabat, en pausa o amb una reaparició pendent, es torna a l'estat jugable
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.CancelPendingRespawn();
@@ -73,7 +69,7 @@ namespace Starfox.Core
                 }
             }
 
-            // Restablir armes si es torna a l'inici (0) o es recupera des de Game Over
+            // Les armes es restableixen en tornar a l'inici o en sortir del game over
             if (checkpointIndex == 0 || wasGameOver)
             {
                 var laserWeapon = FindAnyObjectByType<LaserWeapon>();
@@ -83,7 +79,7 @@ namespace Starfox.Core
                 if (bombWeapon != null) bombWeapon.ResetBombs();
             }
 
-            // Teletransport únic i determinista (restableix escut, raïl, triggers, onades, boss i HUD)
+            // Un sol teletransport restableix escut, raïl, triggers, onades, boss i HUD
             CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
 
             Debug.Log($"[DebugHotkeys] Salt executat a: {checkpointName} (Index {checkpointIndex})");

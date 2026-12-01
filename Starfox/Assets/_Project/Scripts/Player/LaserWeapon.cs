@@ -3,12 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Sistema d'armes làser del jugador amb suport per a 3 nivells de potència:
-    /// Nivell 1: Làser simple central
-    /// Nivell 2: Doble làser des de les ales
-    /// Nivell 3: Doble làser potenciat ràpid
-    /// </summary>
     [RequireComponent(typeof(PlayerShipController))]
     [RequireComponent(typeof(ArwingShipHierarchy))]
     public class LaserWeapon : MonoBehaviour
@@ -57,7 +51,7 @@ namespace Starfox.Player
             if (Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Disparar amb el botó esquerre del ratolí (LMB)
+            // Botó esquerre: làser
             if (Input.GetMouseButton(0) && Time.time >= nextFireTime)
             {
                 FireLaser();
@@ -105,7 +99,7 @@ namespace Starfox.Player
                 muzzleFlashVFX.Play();
             }
 
-            // Game Feel: Recoil físic sobre la nau
+            // Retrocés de la nau en disparar
             if (controller != null)
             {
                 controller.ApplyRecoil(currentLevel == 3 ? 0.08f : 0.05f);

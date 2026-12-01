@@ -2,10 +2,6 @@ using UnityEngine;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Retorna automàticament al pool un efecte visual (ParticleSystem o temporitzador)
-    /// quan finalitza la seva durada.
-    /// </summary>
     public class PooledAutoReturn : MonoBehaviour
     {
         [SerializeField] private string poolKey = "BombExplosionVFX";
@@ -39,7 +35,7 @@ namespace Starfox.Core
         {
             elapsed += Time.deltaTime;
 
-            // Límit superior de seguretat (evita fugues si algun ParticleSystem té Looping actiu)
+            // Temps màxim per si algun sistema de partícules té Looping i no s'acaba mai
             if (elapsed >= fallbackLifetime)
             {
                 ReturnToPool();

@@ -5,10 +5,6 @@ using Starfox.Player;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Míssil pesat guiat llançat pel Boss Final.
-    /// S'orienta progressivament cap a la nau del jugador i pot ser abatut per trets làser (IDamageable).
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class BossMissile : MonoBehaviour, IDamageable
     {
@@ -85,7 +81,7 @@ namespace Starfox.Enemies
                 return;
             }
 
-            // Guiatge suau cap a la posició del jugador (amb guarda contra vector nul)
+            // Gir progressiu cap al jugador (si la distància no és nul·la)
             if (playerTarget != null)
             {
                 Vector3 toTarget = playerTarget.position - transform.position;
@@ -96,7 +92,6 @@ namespace Starfox.Enemies
                 }
             }
 
-            // Desplaçament continu endavant
             transform.position += transform.forward * (speed * Time.deltaTime);
         }
 

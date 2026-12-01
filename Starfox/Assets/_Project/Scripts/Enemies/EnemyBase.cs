@@ -6,11 +6,6 @@ using Starfox.Player;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Classe base abstracta per a tots els enemics del joc.
-    /// Gestiona vida, resposta visual i sonora a impactes, seqüència no instantània de mort
-    /// i generació opcional de recompenses (drops).
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public abstract class EnemyBase : MonoBehaviour, IDamageable
     {
@@ -108,9 +103,6 @@ namespace Starfox.Enemies
             transform.localScale = initialScale;
         }
 
-        /// <summary>
-        /// Restableix completament l'enemic al seu estat i posició originals (per a reinici d'onades/checkpoints).
-        /// </summary>
         public virtual void ResetEnemy()
         {
             CacheInitialTransformIfNeeded();
@@ -151,7 +143,7 @@ namespace Starfox.Enemies
             if (hasTrackedPlayerPos)
             {
                 Vector3 instantVel = (currentPos - lastPlayerPos) / Time.deltaTime;
-                // Evita pics per teletransport
+                // Evita pics de velocitat en teletransportar
                 if (instantVel.sqrMagnitude < 250f * 250f)
                 {
                     estimatedPlayerVelocity = Vector3.Lerp(estimatedPlayerVelocity, instantVel, 1f - Mathf.Exp(-10f * Time.deltaTime));
@@ -161,9 +153,6 @@ namespace Starfox.Enemies
             hasTrackedPlayerPos = true;
         }
 
-        /// <summary>
-        /// Predicció d'objectiu (Jx + Vx * dt) segons els apunts d'IA (Tracking predictiu).
-        /// </summary>
         protected Vector3 PredictTargetPosition(Vector3 origin, float projectileSpeed, float leadFactor = 0.65f)
         {
             if (targetPlayer == null) return origin + transform.forward * 50f;
@@ -180,7 +169,6 @@ namespace Starfox.Enemies
 
             UpdatePlayerVelocityTracking();
 
-            // Despawn si queda molt enrere del raïl
             CheckRailCulling();
         }
 
@@ -204,7 +192,6 @@ namespace Starfox.Enemies
 
             currentHealth = Mathf.Max(0f, currentHealth - amount);
 
-            // Feedback visual d'impacte
             if (hitVFX != null) hitVFX.Play();
             if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
 
@@ -226,7 +213,6 @@ namespace Starfox.Enemies
 
         protected virtual IEnumerator HitFlashRoutine()
         {
-            // Parpelleig ràpid per indicar dany rebut
             SetRenderersEnabled(false);
             yield return new WaitForSeconds(0.06f);
             if (!isDead) SetRenderersEnabled(true);
@@ -247,7 +233,7 @@ namespace Starfox.Enemies
 
             if (mainCollider != null) mainCollider.enabled = false;
 
-            // Efectes d'explosió (prioritza pool si hi ha VFX pooled perquè no s'encongeixi amb l'enemic)
+            // L'explosió del pool té preferència: un efecte fill s'encongiria amb l'enemic
             if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(deathExplosionPoolKey))
             {
                 ObjectPool.Instance.Spawn(deathExplosionPoolKey, transform.position, Quaternion.identity);
@@ -266,10 +252,9 @@ namespace Starfox.Enemies
                     AudioSource.PlayClipAtPoint(deathSFX, transform.position);
             }
 
-            // Generació de drop opcional
             TrySpawnDrop();
 
-            // Seqüència de destrucció gradual (mai desaparició sobtada)
+            // L'enemic no desapareix de cop: gira i s'encongeix
             StartCoroutine(DeathSequenceRoutine());
         }
 
@@ -279,13 +264,11 @@ namespace Starfox.Enemies
             Vector3 startScale = transform.localScale;
             float safeDuration = Mathf.Max(0.05f, deathSequenceDuration);
 
-            // Animació de contracció/rotació ràpida abans de desactivar
             while (elapsed < safeDuration)
             {
                 elapsed += Time.deltaTime;
                 float progress = Mathf.Clamp01(elapsed / safeDuration);
 
-                // Rotació descontrolada i encongiment
                 transform.Rotate(new Vector3(180f, 260f, 120f) * Time.deltaTime);
                 transform.localScale = Vector3.Lerp(startScale, Vector3.zero, progress);
 
@@ -320,7 +303,6 @@ namespace Starfox.Enemies
             if (cachedRail == null) FindReferences();
             if (cachedRail == null) return false;
 
-            // Si el raïl ja ha superat l'enemic per més distància del marge permès
             if (transform.position.z < cachedRail.transform.position.z - despawnDistanceBehindRail)
             {
                 gameObject.SetActive(false);

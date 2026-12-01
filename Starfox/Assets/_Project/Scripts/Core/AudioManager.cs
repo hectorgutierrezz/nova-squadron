@@ -4,11 +4,6 @@ using UnityEngine.Audio;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Gestor d'àudio centralitzat (Singleton) que controla la música de fons (BGM)
-    /// amb transicions suaus (crossfade), efectes de so (SFX), alarma de dany d'escut
-    /// i control de volum per a AudioMixer.
-    /// </summary>
     public class AudioManager : MonoBehaviour
     {
         public static AudioManager Instance { get; private set; }
@@ -47,7 +42,7 @@ namespace Starfox.Core
         private bool isUsingSourceA = true;
         private Coroutine bgmCrossfadeCoroutine;
 
-        // Volums base configurables [0..1]
+        // Volums entre 0 i 1
         private float masterVolume = 1f;
         private float musicVolume = 0.8f;
         private float sfxVolume = 1f;
@@ -88,7 +83,7 @@ namespace Starfox.Core
 
         private void InitializeAudioSources()
         {
-            // Dos canals de BGM per a transicions creuades netes
+            // Dues fonts de música per fer crossfade
             bgmSourceA = gameObject.AddComponent<AudioSource>();
             bgmSourceA.loop = true;
             bgmSourceA.playOnAwake = false;
@@ -99,19 +94,19 @@ namespace Starfox.Core
             bgmSourceB.playOnAwake = false;
             bgmSourceB.outputAudioMixerGroup = musicGroup;
 
-            // Canal d'efectes d'un sol ús
+            // Font per als efectes puntuals
             sfxSource = gameObject.AddComponent<AudioSource>();
             sfxSource.loop = false;
             sfxSource.playOnAwake = false;
             sfxSource.outputAudioMixerGroup = sfxGroup;
 
-            // Canal dedicat a UI (utilitza uiGroup si està assignat, o sfxGroup com a fallback)
+            // Font de la UI (uiGroup si està assignat, si no sfxGroup)
             uiSource = gameObject.AddComponent<AudioSource>();
             uiSource.loop = false;
             uiSource.playOnAwake = false;
             uiSource.outputAudioMixerGroup = uiGroup != null ? uiGroup : sfxGroup;
 
-            // Canal dedicat a l'alarma d'escut baix
+            // Font de l'alarma d'escut baix
             alarmSource = gameObject.AddComponent<AudioSource>();
             alarmSource.loop = true;
             alarmSource.playOnAwake = false;
@@ -149,7 +144,7 @@ namespace Starfox.Core
 
         private void Start()
         {
-            // Sincronitza música inicial segons l'estat del GameManager
+            // Música inicial segons l'estat del GameManager
             if (GameManager.Instance != null)
             {
                 HandleGameStateChanged(GameManager.Instance.CurrentState);
@@ -157,9 +152,6 @@ namespace Starfox.Core
         }
 
         #region Gestió de BGM i Crossfade
-        /// <summary>
-        /// Reprodueix una pista musical amb transició suau de volum (crossfade).
-        /// </summary>
         public void PlayBGM(AudioClip clip, bool loop = true, float fadeDuration = 1.0f)
         {
             if (clip == null) return;
@@ -195,7 +187,7 @@ namespace Starfox.Core
             AudioSource activeSource = isUsingSourceA ? bgmSourceA : bgmSourceB;
             AudioSource inactiveSource = isUsingSourceA ? bgmSourceB : bgmSourceA;
 
-            // Aturar immediatament la font inactiva per no deixar pistes òrfenes si s'interromp un crossfade
+            // S'atura la font inactiva perquè un crossfade interromput no deixi una pista sonant
             if (inactiveSource != null && inactiveSource.isPlaying)
             {
                 inactiveSource.Stop();
@@ -258,9 +250,6 @@ namespace Starfox.Core
         #endregion
 
         #region Reproducció de SFX
-        /// <summary>
-        /// Reprodueix un clip de so puntual al canal global de SFX.
-        /// </summary>
         public void PlaySFX(AudioClip clip, float volumeScale = 1.0f, float pitch = 1.0f)
         {
             if (clip == null || sfxSource == null) return;
@@ -272,7 +261,7 @@ namespace Starfox.Core
             }
             else
             {
-                // Font temporal per no alterar el pitch d'altres SFX reproduint-se simultàniament
+                // Font temporal per no canviar el pitch dels altres efectes que sonen alhora
                 GameObject tempObj = new GameObject("TempSFX");
                 AudioSource tempSource = tempObj.AddComponent<AudioSource>();
                 tempSource.outputAudioMixerGroup = sfxGroup;
@@ -283,9 +272,6 @@ namespace Starfox.Core
             }
         }
 
-        /// <summary>
-        /// Reprodueix un so 3D a una posició mundial passant per l'AudioMixer (sfxGroup).
-        /// </summary>
         public void PlaySFXAtPosition(AudioClip clip, Vector3 position, float volumeScale = 1.0f)
         {
             if (clip == null) return;
@@ -357,7 +343,7 @@ namespace Starfox.Core
         {
             if (audioMixer == null) return;
 
-            // Escala logarítmica estàndard en decibels (-80dB a 0dB)
+            // Pas a decibels (de -80 dB a 0 dB)
             float db = normalized01 > 0.0001f ? Mathf.Log10(normalized01) * 20f : -80f;
             audioMixer.SetFloat(exposedParam, db);
         }
@@ -425,7 +411,7 @@ namespace Starfox.Core
             suppressResourceSFXNextSync = true;
             StopAlarm();
 
-            // Si reapareixem fora de l'arena del Boss (p. ex. tecla 0/1/2), restaurar música de nivell
+            // En reaparèixer fora de l'arena del boss (tecles 0-2) torna la música del nivell
             if (levelMusic != null && bgmSourceA != null && bgmSourceB != null)
             {
                 AudioSource active = isUsingSourceA ? bgmSourceA : bgmSourceB;

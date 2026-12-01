@@ -3,11 +3,6 @@ using UnityEngine;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Obstacle 2: Porta o Barrera Làser Intermitent / Pilars Mòbils.
-    /// Bloqueja una secció del túnel amb un feix làser o columna que s'activa i desactiva
-    /// periòdicament, obligant al jugador a calibrar el ritme i navegar pel buit lliure.
-    /// </summary>
     public class LaserGateObstacle : ObstacleBase
     {
         [Header("Comportament del Feix Làser")]
@@ -103,15 +98,15 @@ namespace Starfox.Level
         {
             while (true)
             {
-                // 1. Estat Actiu: el làser danya en xocar
+                // Actiu: el làser fa mal
                 SetBeamState(true);
                 yield return waitActive;
 
-                // 2. Estat Inactiu: pas lliure
+                // Inactiu: es pot passar
                 SetBeamState(false);
                 yield return waitInactive;
 
-                // 3. Telegrafia d'avís abans de reactivar (parpelleig / partícules)
+                // Avís abans de tornar-se a encendre: parpelleig i partícules
                 if (warningParticles != null) warningParticles.Play();
                 if (beamAudioSource != null && warningSFX != null) beamAudioSource.PlayOneShot(warningSFX);
 
@@ -139,7 +134,7 @@ namespace Starfox.Level
             }
 
             if (laserBeamCollider != null) laserBeamCollider.enabled = active;
-            // Desactivar també el collider arrel si és distint del fill per evitar bloquejar trets amb la porta apagada
+            // També es desactiva el collider de l'arrel, si n'hi ha un altre, perquè la porta apagada no aturi els trets
             if (rootCollider != null && rootCollider != laserBeamCollider)
             {
                 rootCollider.enabled = active;

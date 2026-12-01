@@ -5,10 +5,6 @@ using Starfox.Player;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Classe base per a tots els objectes recol·libles (Pickups).
-    /// Assegura rotació constant, brillantor i absorció animada no instantània (requisit PDF).
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public abstract class PickupBase : MonoBehaviour
     {
@@ -31,12 +27,11 @@ namespace Starfox.Level
         private Vector3 initialScale = Vector3.one;
         private bool hasCachedInitialTransform = false;
         private float seed;
+        private Transform collectVFXParent;
+        private Vector3 collectVFXLocalPos;
 
         private const float DespawnDistanceBehindRail = 35f;
 
-        /// <summary>
-        /// Cert si aquest objecte ha estat dropejat dinàmicament per un enemic (per netejar-lo en fer respawn).
-        /// </summary>
         public bool IsRuntimeDrop { get; set; }
 
         protected virtual void Awake()
@@ -44,6 +39,12 @@ namespace Starfox.Level
             CacheInitialTransformIfNeeded();
             triggerCollider = GetComponent<Collider>();
             if (triggerCollider != null) triggerCollider.isTrigger = true;
+
+            if (collectVFX != null)
+            {
+                collectVFXParent = collectVFX.transform.parent;
+                collectVFXLocalPos = collectVFX.transform.localPosition;
+            }
             seed = Random.Range(0f, 10f);
         }
 
@@ -62,9 +63,6 @@ namespace Starfox.Level
             cachedRail = FindAnyObjectByType<RailMover>();
         }
 
-        /// <summary>
-        /// Restableix l'ítem al seu estat original per si s'ha de reiniciar una onada/secció.
-        /// </summary>
         public void ResetPickup()
         {
             CacheInitialTransformIfNeeded();
@@ -77,6 +75,14 @@ namespace Starfox.Level
             if (triggerCollider == null) triggerCollider = GetComponent<Collider>();
             if (triggerCollider != null) triggerCollider.enabled = true;
 
+            // collectVFXParent és null si l'ítem encara no ha passat per Awake (onada mai activada)
+            if (collectVFX != null && collectVFXParent != null && collectVFX.transform.parent != collectVFXParent)
+            {
+                collectVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                collectVFX.transform.SetParent(collectVFXParent, false);
+                collectVFX.transform.localPosition = collectVFXLocalPos;
+            }
+
             gameObject.SetActive(true);
         }
 
@@ -85,7 +91,7 @@ namespace Starfox.Level
             if (isCollected || Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Culling per Z quan l'ítem queda enrere de la càmera
+            // L'ítem es desactiva quan queda enrere del raïl
             if (cachedRail == null) cachedRail = FindAnyObjectByType<RailMover>();
             if (cachedRail != null && transform.position.z < cachedRail.transform.position.z - DespawnDistanceBehindRail)
             {
@@ -94,10 +100,8 @@ namespace Starfox.Level
                 return;
             }
 
-            // Rotació contínua sobre l'eix Y
             transform.Rotate(Vector3.up, rotationSpeed * Time.deltaTime, Space.World);
 
-            // Flotació vertical suau
             float newY = startPos.y + Mathf.Sin((Time.time + seed) * bobFrequency) * bobAmplitude;
             transform.position = new Vector3(transform.position.x, newY, transform.position.z);
         }
@@ -107,7 +111,7 @@ namespace Starfox.Level
             if (isCollected) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Verificar si qui el recull és la nau del jugador VIVA
+            // Només el recull la nau del jugador si és viva
             PlayerShipController ship = other.GetComponent<PlayerShipController>();
             if (ship == null) ship = other.GetComponentInParent<PlayerShipController>();
 
@@ -119,11 +123,15 @@ namespace Starfox.Level
                 isCollected = true;
                 if (triggerCollider != null) triggerCollider.enabled = false;
 
-                // Executar l'efecte específic
                 OnCollected(ship.gameObject);
 
-                // Feedback visual i sonor
-                if (collectVFX != null) collectVFX.Play();
+                if (collectVFX != null)
+                {
+                    // Es desenganxa perquè les partícules no es tallin quan l'ítem es desactiva
+                    collectVFX.transform.SetParent(null, true);
+                    collectVFX.Play();
+                    if (IsRuntimeDrop) Destroy(collectVFX.gameObject, 2f);
+                }
                 if (collectSFX != null)
                 {
                     if (AudioManager.Instance != null)
@@ -132,14 +140,11 @@ namespace Starfox.Level
                         AudioSource.PlayClipAtPoint(collectSFX, transform.position);
                 }
 
-                // Animació d'absorció (contracció / atracció ràpida cap a la nau)
+                // L'ítem no desapareix de cop: s'encongeix mentre va cap a la nau
                 StartCoroutine(AbsorbRoutine(ship.transform));
             }
         }
 
-        /// <summary>
-        /// Mètode abstracte on cada ítem aplica el seu efecte concret (escut, làser, bomba).
-        /// </summary>
         protected abstract void OnCollected(GameObject playerShip);
 
         private IEnumerator AbsorbRoutine(Transform playerTransform)
@@ -154,7 +159,6 @@ namespace Starfox.Level
                 elapsed += Time.deltaTime;
                 float progress = Mathf.Clamp01(elapsed / safeDuration);
 
-                // Atracció ràpida cap a la nau i escala a zero
                 if (playerTransform != null)
                 {
                     transform.position = Vector3.Lerp(startPosition, playerTransform.position, progress);

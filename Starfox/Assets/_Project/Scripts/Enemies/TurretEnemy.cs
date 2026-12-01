@@ -4,11 +4,6 @@ using Starfox.Core;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Enemic 3: Canó Emplaçat / Torreta Estacionària.
-    /// Fixat sobre estructures, ponts o plataformes. Rota el capçal cap al jugador,
-    /// mostra una telegrafia breu de càrrega visual/sonora i dispara ràfegues dobles de làser.
-    /// </summary>
     public class TurretEnemy : EnemyBase
     {
         [Header("Articulació de la Torreta")]
@@ -105,7 +100,7 @@ namespace Starfox.Enemies
                 }
             }
 
-            // Pitch: rotació vertical local respecte al pare (respecta jerarquia sense lluitar contra yawPivot)
+            // Pitch: rotació vertical local, per no interferir amb la del yawPivot
             if (pitchPivot != null)
             {
                 Vector3 predicted = PredictTargetPosition(pitchPivot.position, 55f);
@@ -146,7 +141,7 @@ namespace Starfox.Enemies
         {
             isAttacking = true;
 
-            // 1. Fase de telegrafia (Càrrega de brillantor / SFX)
+            // Avís previ: brillantor de càrrega i so
             if (chargeVFX != null) chargeVFX.Play();
             if (audioSource != null && chargeSFX != null) audioSource.PlayOneShot(chargeSFX);
 
@@ -159,7 +154,7 @@ namespace Starfox.Enemies
                 yield break;
             }
 
-            // 2. Fase de tret alternat doble amb predicció d'objectiu
+            // Ràfega alternant els dos canons, apuntant on serà el jugador
             for (int i = 0; i < shotsPerBurst; i++)
             {
                 if (isDead || targetPlayer == null || !IsPlayerAliveAndPlaying()) break;

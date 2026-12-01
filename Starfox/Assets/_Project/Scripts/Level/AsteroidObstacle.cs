@@ -6,11 +6,6 @@ using Starfox.Player;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Obstacle 1: Asteroide / Bloc Rocós Flotant.
-    /// Rota lliurement en 3 dimensions i pot creuar el corredor en deriva lateral.
-    /// És destructible si rep trets làser continuats o una bomba intel·ligent.
-    /// </summary>
     public class AsteroidObstacle : ObstacleBase, IDamageable
     {
         [Header("Cinemàtica de l'Asteroide")]
@@ -106,7 +101,6 @@ namespace Starfox.Level
                 transform.position += driftVelocity * Time.deltaTime;
             }
 
-            // Rotació lliure 3D
             transform.Rotate(tumbleAxis, tumbleSpeed * Time.deltaTime, Space.Self);
         }
 
@@ -134,7 +128,7 @@ namespace Starfox.Level
             isDestroyed = true;
             if (col != null) col.enabled = false;
 
-            // Prioritzar VFX pooled perquè l'escalat a 0 no encongeixi les partícules
+            // L'explosió del pool té preferència: un efecte fill s'encongiria amb l'asteroide
             if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(explosionPoolKey))
             {
                 ObjectPool.Instance.Spawn(explosionPoolKey, transform.position, Quaternion.identity);
@@ -153,7 +147,7 @@ namespace Starfox.Level
                     AudioSource.PlayClipAtPoint(destructionSFX, transform.position);
             }
 
-            // Desactivació no instantània amb escalat ràpid
+            // No desapareix de cop: s'encongeix abans de desactivar-se
             StartCoroutine(DisintegrateRoutine());
         }
 

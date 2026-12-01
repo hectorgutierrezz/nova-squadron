@@ -19,12 +19,6 @@ namespace Starfox.Level
         public float spawnDelay = 0f;
     }
 
-    /// <summary>
-    /// Activa onades d'enemics, obstacles i ítems en el moment exacte en què la nau o el raïl
-    /// creuen una coordenada Z determinada (B5.3).
-    /// Suporta formacions pre-col·locades a l'escena o generació dinàmica via prefabs,
-    /// amb reinici net i sincronitzat en reaparèixer per mort o mitjançant les tecles debug 0-3.
-    /// </summary>
     public class WaveTrigger : MonoBehaviour
     {
         [Header("Activació en Z")]
@@ -86,7 +80,6 @@ namespace Starfox.Level
 
             float currentZ = railMover.transform.position.z;
 
-            // Si el raïl ha arribat o superat el llindar d'activació en Z
             if (currentZ >= (triggerZ - activationDistanceThreshold))
             {
                 ActivateWave();
@@ -98,13 +91,13 @@ namespace Starfox.Level
             if (hasTriggered) return;
             hasTriggered = true;
 
-            // 1. Activar jerarquia pre-col·locada
+            // Contingut col·locat a l'escena
             if (preplacedWaveRoot != null)
             {
                 preplacedWaveRoot.SetActive(true);
             }
 
-            // 2. Spawn dinàmic de les entrades configurades
+            // Entrades que s'instancien des de prefab
             for (int i = 0; i < dynamicSpawns.Count; i++)
             {
                 WaveSpawnEntry entry = dynamicSpawns[i];
@@ -141,12 +134,12 @@ namespace Starfox.Level
 
         private void HandlePlayerRespawned(Vector3 respawnPos)
         {
-            // Si el jugador ha reaparegut abans o just a l'inici d'aquesta onada (respawnPos.z <= triggerZ), la reiniciem netament
+            // Si el jugador reapareix abans d'aquesta onada o just al seu inici, es reinicia
             if (respawnPos.z <= triggerZ)
             {
                 ResetWave();
             }
-            // Si el jugador ha reaparegut més enllà d'aquest trigger, el marquem disparat i netegem per evitar reactivacions enrere
+            // Si reapareix més enllà, l'onada es dona per disparada perquè no s'activi enrere
             else
             {
                 hasTriggered = true;
@@ -159,9 +152,6 @@ namespace Starfox.Level
             }
         }
 
-        /// <summary>
-        /// Restableix l'onada perquè pugui tornar a activar-se quan el jugador torni a passar per aquesta posició Z.
-        /// </summary>
         public void ResetWave()
         {
             hasTriggered = false;
@@ -172,8 +162,8 @@ namespace Starfox.Level
             {
                 preplacedWaveRoot.SetActive(false);
 
-                // Restablir estat/posició/escala original de totes les entitats pre-col·locades;
-                // quedaran llestes en standby fins que preplacedWaveRoot.SetActive(true) s'executi a ActivateWave().
+                // Les entitats col·locades tornen al seu estat inicial i esperen
+                // que ActivateWave torni a activar preplacedWaveRoot
                 var enemies = preplacedWaveRoot.GetComponentsInChildren<EnemyBase>(true);
                 for (int i = 0; i < enemies.Length; i++)
                 {

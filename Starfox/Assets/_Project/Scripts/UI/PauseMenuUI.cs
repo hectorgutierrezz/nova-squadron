@@ -5,11 +5,6 @@ using Starfox.Core;
 
 namespace Starfox.UI
 {
-    /// <summary>
-    /// Menú de pausa durant la partida.
-    /// S'activa amb la tecla ESC o quan l'estat és Paused.
-    /// Permet reprendre la partida, reiniciar el nivell, configurar volums o tornar al Menú Principal.
-    /// </summary>
     public class PauseMenuUI : MonoBehaviour
     {
         [Header("Panell Principal")]
@@ -42,7 +37,7 @@ namespace Starfox.UI
 
         private void Start()
         {
-            // Inicialitza sliders a Start() per garantir que AudioManager.Awake() ja s'ha executat
+            // Els sliders s'inicialitzen a Start perquè AudioManager.Awake ja s'hagi executat
             SetupSliders();
 
             if (pausePanel != null && (pausePanel == gameObject || transform.IsChildOf(pausePanel.transform)))
@@ -111,7 +106,7 @@ namespace Starfox.UI
             }
             else if (newState == GameState.Playing)
             {
-                // Amagar el cursor del SO durant el joc perquè no es superposi al doble reticle
+                // Durant el joc s'amaga el cursor perquè no tapi la retícula
                 Cursor.lockState = CursorLockMode.Confined;
                 Cursor.visible = false;
             }

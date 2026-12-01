@@ -7,11 +7,6 @@ using Starfox.Enemies;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Gestiona els elements decoratius del nivell (edificis, ponts, columnes, arcs) que posseeixen col·lisió
-    /// i infligeixen dany d'escut sòlid a la nau Arwing (Requeriment #3 del PDF).
-    /// Suporta opcionalment elements destruïbles (antenes, sitges, estructures febles) que implementen IDamageable.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class BuildingObstacle : MonoBehaviour, IDamageable
     {
@@ -64,7 +59,7 @@ namespace Starfox.Level
             currentHealth = maxHealth;
             CacheInitialStateIfNeeded();
 
-            // Assegurar un AudioSource configurat
+            // Es crea un AudioSource si el prefab no en porta
             audioSource = GetComponent<AudioSource>();
             if (audioSource == null)
             {
@@ -73,7 +68,7 @@ namespace Starfox.Level
                 audioSource.spatialBlend = 0.7f;
             }
 
-            // Assegurar l'etiqueta "Building"
+            // Etiqueta Building si no en té cap altra d'obstacle
             if (!gameObject.CompareTag("Building") && !gameObject.CompareTag("Obstacle") && !gameObject.CompareTag("Environment"))
             {
                 gameObject.tag = "Building";
@@ -192,7 +187,7 @@ namespace Starfox.Level
                 }
             }
 
-            // Feedback VFX / SFX / Shake (arguments correctes: duration, magnitude)
+            // Partícules, so i tremolor (Shake rep primer la durada i després la magnitud)
             if (collisionSparksVFX != null)
             {
                 collisionSparksVFX.transform.position = hitPoint;
@@ -209,7 +204,7 @@ namespace Starfox.Level
                 CameraShake.Instance.Shake(cameraShakeDuration, cameraShakeIntensity);
             }
 
-            // Game Feel: Micro congelament de temps per contundència de xoc físic
+            // Hit-stop curt perquè el xoc es noti
             GameFeelHelper.TriggerHitStop(0.04f);
         }
         #endregion
@@ -273,7 +268,7 @@ namespace Starfox.Level
                 CameraShake.Instance.Shake(0.45f, cameraShakeIntensity * 1.3f);
             }
 
-            // Drop opcional d'un ítem marcat com a runtime drop per netejar-lo en respawn/0-3
+            // El drop es marca com a runtime perquè es netegi en reaparèixer o amb les tecles 0-3
             if (dropOnDestroyPrefab != null && dropProbability > 0f && Random.value < dropProbability)
             {
                 GameObject dropped = Instantiate(dropOnDestroyPrefab, transform.position + Vector3.up * 1.5f, Quaternion.identity);
@@ -283,7 +278,7 @@ namespace Starfox.Level
                 }
             }
 
-            // Animació no instantània de col·lapse (reducció suau d'escala)
+            // No desapareix de cop: s'encongeix
             Vector3 startScale = transform.localScale;
             float elapsed = 0f;
             float collapseTime = 0.5f;

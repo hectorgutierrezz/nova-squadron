@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4224451359249956865
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6825563352370088262}
+  - component: {fileID: 1821794102582299061}
+  - component: {fileID: 1644280807386757259}
+  - component: {fileID: 6941347809979592400}
+  m_Layer: 0
+  m_Name: Managers
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6825563352370088262
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4224451359249956865}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1821794102582299061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4224451359249956865}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbaf7dd5e1dc1c045bc90dbd403508a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Core.GameManager
+  initialLives: 3
+  maxLives: 9
+  mainMenuScene: MainMenu
+  gameplayScene: Gameplay
+  creditsScene: Credits
+--- !u!114 &1644280807386757259
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4224451359249956865}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 479b0a63ef32a8f4bb287798df617d99, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Core.AudioManager
+  audioMixer: {fileID: 0}
+  musicGroup: {fileID: 0}
+  sfxGroup: {fileID: 0}
+  uiGroup: {fileID: 0}
+  menuMusic: {fileID: 8300000, guid: 17ec655d5bf2adb479eb7e19e6753f48, type: 3}
+  levelMusic: {fileID: 8300000, guid: 2efd37d7b7123f5469a222a66b08e47c, type: 3}
+  bossMusic: {fileID: 8300000, guid: 33d448eba143a9641ba50199ddd36bc2, type: 3}
+  victoryMusic: {fileID: 8300000, guid: 17ec655d5bf2adb479eb7e19e6753f48, type: 3}
+  gameOverMusic: {fileID: 0}
+  buttonClickSFX: {fileID: 8300000, guid: 76bf4f31211632341aac37abb04cc8fb, type: 3}
+  buttonHoverSFX: {fileID: 0}
+  lowShieldAlarmSFX: {fileID: 8300000, guid: 76bf4f31211632341aac37abb04cc8fb, type: 3}
+  checkpointSFX: {fileID: 8300000, guid: 3305066aa82f89549ba7697485dba465, type: 3}
+  upgradePickupSFX: {fileID: 8300000, guid: 7bbd3e416f230df4796192be9eb92f2b, type: 3}
+  bombPickupSFX: {fileID: 8300000, guid: 01f1bc6242b0ced44ada364c4220e092, type: 3}
+  shieldRestoreSFX: {fileID: 8300000, guid: 3305066aa82f89549ba7697485dba465, type: 3}
+  playerDeathSFX: {fileID: 0}
+  bossDefeatedSFX: {fileID: 8300000, guid: 721f46d42f2a2994a91ad011fcb60c43, type: 3}
+--- !u!114 &6941347809979592400
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4224451359249956865}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69fcf45d682dff145ad950c131d7f961, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Core.GameFeelHelper

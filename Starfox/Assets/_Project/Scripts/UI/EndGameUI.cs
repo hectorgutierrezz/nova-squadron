@@ -7,10 +7,6 @@ using Starfox.Core;
 
 namespace Starfox.UI
 {
-    /// <summary>
-    /// Gestiona els panells de finalització de partida: Victòria i Game Over.
-    /// S'activa en rebre l'esdeveniment OnGameStateChanged amb els estats respectius.
-    /// </summary>
     public class EndGameUI : MonoBehaviour
     {
         [Header("Panell de Victòria")]

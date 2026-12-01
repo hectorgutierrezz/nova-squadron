@@ -3,10 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Gestiona l'avanç constant al llarg de l'eix Z (raïl recte de Starfox)
-    /// i defineix els límits rectangulars X/Y per a la nau del jugador.
-    /// </summary>
     [DefaultExecutionOrder(-20)]
     public class RailMover : MonoBehaviour
     {
@@ -47,7 +43,7 @@ namespace Starfox.Player
 
             if (!isPaused)
             {
-                // Avanç continu en Z (espai món)
+                // Avanç continu en Z, en espai de món
                 transform.position += Vector3.forward * (forwardSpeed * Time.deltaTime);
             }
         }
@@ -62,9 +58,6 @@ namespace Starfox.Player
             isPaused = pause;
         }
 
-        /// <summary>
-        /// Reposiciona el raïl a una posició Z determinada (utilitzat per Checkpoints o Hotkeys 0-3).
-        /// </summary>
         public void TeleportToZ(float targetZ)
         {
             Vector3 pos = transform.position;
@@ -74,12 +67,12 @@ namespace Starfox.Player
 
         private void OnDrawGizmos()
         {
-            // Dibuix dels límits del túnel en groc a l'Editor
+            // Límits del corredor
             Gizmos.color = Color.yellow;
             Vector3 center = transform.position;
             Gizmos.DrawWireCube(center, new Vector3(limitX * 2f, limitY * 2f, 1f));
 
-            // Projecció de la direcció d'avanç
+            // Direcció d'avanç
             Gizmos.color = Color.cyan;
             Gizmos.DrawLine(center, center + Vector3.forward * 20f);
         }

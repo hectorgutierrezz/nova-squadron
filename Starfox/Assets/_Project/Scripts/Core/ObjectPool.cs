@@ -3,10 +3,6 @@ using UnityEngine;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Pool d'objectes genèric i reutilitzable per evitar instanciacions i destruccions
-    /// freqüents (garantint 60fps estables durant onades denses de làsers i explosions).
-    /// </summary>
     public class ObjectPool : MonoBehaviour
     {
         public static ObjectPool Instance { get; private set; }
@@ -69,7 +65,7 @@ namespace Starfox.Core
 
                 GameObject parentContainer = new GameObject($"Pool_{item.poolKey}");
                 parentContainer.transform.SetParent(transform);
-                // Desactivar el contenidor durant el prewarm evita disparar Awake/OnEnable/partícules en carregar l'escena
+                // Amb el contenidor desactivat, el prewarm no executa Awake/OnEnable ni dispara partícules en carregar l'escena
                 parentContainer.SetActive(false);
                 containerDictionary[item.poolKey] = parentContainer.transform;
 
@@ -91,9 +87,6 @@ namespace Starfox.Core
             return !string.IsNullOrEmpty(poolKey) && poolDictionary.ContainsKey(poolKey);
         }
 
-        /// <summary>
-        /// Obté un objecte actiu del pool configurat.
-        /// </summary>
         public GameObject Spawn(string poolKey, Vector3 position, Quaternion rotation)
         {
             if (string.IsNullOrEmpty(poolKey) || !poolDictionary.ContainsKey(poolKey))
@@ -117,7 +110,7 @@ namespace Starfox.Core
 
             if (obj == null)
             {
-                // Expansió dinàmica posicionada directament a (position, rotation) per evitar emetre partícules a (0,0,0)
+                // Si el pool s'esgota, la instància nova es crea ja a la posició final perquè no emeti partícules a l'origen
                 Transform parent = containerDictionary.TryGetValue(poolKey, out var container) ? container : transform;
                 obj = Instantiate(prefabDictionary[poolKey], position, rotation, parent);
                 instanceOwnerKey[obj] = poolKey;
@@ -131,9 +124,6 @@ namespace Starfox.Core
             return obj;
         }
 
-        /// <summary>
-        /// Retorna un objecte al seu pool corresponent validant propietat i capacitat màxima.
-        /// </summary>
         public void Despawn(string poolKey, GameObject obj)
         {
             if (obj == null) return;
@@ -175,9 +165,6 @@ namespace Starfox.Core
             }
         }
 
-        /// <summary>
-        /// Retorna al pool tots els objectes actius actualment gestionats (útil en respawns o salts 0-3).
-        /// </summary>
         public void DespawnAllActive()
         {
             var activeList = new List<GameObject>();

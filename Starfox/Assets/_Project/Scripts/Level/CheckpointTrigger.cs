@@ -4,10 +4,6 @@ using Starfox.Player;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Trigger col·locat en un punt del raïl (Z) que actualitza el punt de control
-    /// assolit quan la nau el travessa.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class CheckpointTrigger : MonoBehaviour
     {
@@ -35,13 +31,13 @@ namespace Starfox.Level
             if (isTriggered) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Verificar si qui el travessa és la nau del jugador viva
+            // Només compta la nau del jugador si és viva
             if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null)
             {
                 var health = other.GetComponentInParent<PlayerHealthShield>();
                 if (health != null && health.IsDead) return;
 
-                // Evitar regressió si ja s'ha assolit aquest checkpoint o un de posterior
+                // No es retrocedeix si ja s'havia assolit aquest checkpoint o un de posterior
                 if (GameManager.Instance != null && GameManager.Instance.CurrentCheckpointIndex >= checkpointIndex)
                 {
                     isTriggered = true;
@@ -53,7 +49,6 @@ namespace Starfox.Level
                 if (activationVFX != null) activationVFX.Play();
                 if (audioSource != null && reachSFX != null) audioSource.PlayOneShot(reachSFX);
 
-                // Notificar al bus d'esdeveniments
                 GameEvents.TriggerCheckpointReached(checkpointIndex);
             }
         }

@@ -3,10 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Càmera en 3a persona que acompanya el raïl amb amortiment suau (damping)
-    /// cap a la posició de la nau en els eixos X i Y.
-    /// </summary>
     [DefaultExecutionOrder(10)]
     public class RailCameraFollower : MonoBehaviour
     {
@@ -95,7 +91,7 @@ namespace Starfox.Player
             Vector3 shakeOffset = cameraShakeOnSelf != null ? cameraShakeOnSelf.CurrentShakeOffset : Vector3.zero;
             transform.position = unshakenPosition + shakeOffset;
 
-            // Lleugera mirada cap a la part davantera de la nau
+            // La càmera mira una mica per davant de la nau
             Vector3 lookTarget = shipTransform.position + Vector3.forward * 15f;
             transform.LookAt(lookTarget);
         }

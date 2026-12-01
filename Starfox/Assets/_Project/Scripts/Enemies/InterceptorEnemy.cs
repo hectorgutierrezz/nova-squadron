@@ -4,11 +4,6 @@ using Starfox.Core;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Enemic 1: Nau Interceptor Aèria.
-    /// Realitza maniobres de vol sinuoses en espai local, orienta el morro cap al jugador
-    /// i dispara ràfegues de trets làser quan el jugador és dins del seu rang.
-    /// </summary>
     public class InterceptorEnemy : EnemyBase
     {
         [Header("Cinemàtica i Patró de Vol")]
@@ -76,7 +71,7 @@ namespace Starfox.Enemies
         {
             flightTime += Time.deltaTime;
 
-            // Avanç en Z i ondulació suau començant exactament a initialLocalPos (sense pop al frame 1)
+            // L'ondulació parteix d'initialLocalPos perquè no hi hagi un salt al primer frame
             Vector3 pos = transform.position;
             pos += Vector3.forward * (forwardSpeed * Time.deltaTime);
 
@@ -87,7 +82,7 @@ namespace Starfox.Enemies
             pos.y = initialLocalPos.y + offsetY;
             transform.position = pos;
 
-            // Inclinació (Banking) composta amb Quaternions + Slerp (sense Gimbal Lock ni roll invertit)
+            // Banking amb quaternions i Slerp per evitar el gimbal lock i el roll invertit
             float dirX = Mathf.Cos(flightTime * weaveFrequencyX);
             float targetRoll = dirX * maxBankAngle;
 

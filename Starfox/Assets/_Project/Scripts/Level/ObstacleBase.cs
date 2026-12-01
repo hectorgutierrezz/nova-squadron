@@ -4,10 +4,6 @@ using Starfox.Player;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Classe base per a obstacles del nivell que obliguen al jugador a esquivar amb WASD.
-    /// Provoca dany d'impacte sòlid a l'escut (el Barrel Roll NO protegeix contra xocs sòlids).
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public abstract class ObstacleBase : MonoBehaviour
     {
@@ -18,7 +14,7 @@ namespace Starfox.Level
 
         protected virtual void Awake()
         {
-            // Assegurar tag Obstacle sense assignacions de string
+            // Tag Obstacle (CompareTag no genera strings)
             if (!gameObject.CompareTag("Obstacle"))
             {
                 gameObject.tag = "Obstacle";
@@ -44,7 +40,7 @@ namespace Starfox.Level
 
             if (health != null && !health.IsDead && !health.IsInvulnerable)
             {
-                // Dany sòlid: el Barrel Roll no immunitza
+                // Xoc sòlid: el barrel roll no en protegeix
                 health.TakeDamage(collisionDamage, isSolidCollision: true);
 
                 if (collisionSparksVFX != null) collisionSparksVFX.Play();

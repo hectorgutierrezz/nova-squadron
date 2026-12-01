@@ -5,10 +5,6 @@ using Starfox.Enemies;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Projectil de bomba intel·ligent que viatja cap al punt d'apuntat i detona
-    /// per contacte o temps límit aplicant dany en àrea amb OverlapSphere.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     [RequireComponent(typeof(Rigidbody))]
     public class PlayerBombProjectile : MonoBehaviour
@@ -82,7 +78,7 @@ namespace Starfox.Player
         {
             if (hasDetonated) return;
 
-            // Ignorar la nau del jugador, els propis projectils i triggers invisibles de nivell/pickups/làsers enemics
+            // S'ignoren la nau, els altres projectils del jugador, els làsers enemics i els triggers de nivell i d'ítems
             if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
             if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
             if (other.GetComponent<EnemyLaserProjectile>() != null) return;
@@ -101,16 +97,21 @@ namespace Starfox.Player
             Detonate();
         }
 
+        // Buffers compartits per no generar escombraries a cada explosió
+        private static readonly Collider[] overlapBuffer = new Collider[64];
+        private static readonly HashSet<IDamageable> damagedTargets = new HashSet<IDamageable>();
+
         public void Detonate()
         {
             if (hasDetonated) return;
             hasDetonated = true;
 
-            // Dany en àrea amb OverlapSphere evitant aplicar doble dany al mateix objectiu amb múltiples colliders
-            Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
-            HashSet<IDamageable> damagedTargets = new HashSet<IDamageable>();
-            foreach (var hit in hits)
+            // Dany en àrea; el HashSet evita danyar dues vegades un objectiu amb diversos colliders
+            int hitCount = Physics.OverlapSphereNonAlloc(transform.position, explosionRadius, overlapBuffer);
+            damagedTargets.Clear();
+            for (int i = 0; i < hitCount; i++)
             {
+                Collider hit = overlapBuffer[i];
                 if (hit.CompareTag("Player") || hit.transform.IsChildOf(transform)) continue;
                 IDamageable target = hit.TryGetComponent<IDamageable>(out var directTarget)
                     ? directTarget
@@ -121,8 +122,8 @@ namespace Starfox.Player
                     target.TakeDamage(baseDamage);
                 }
             }
+            damagedTargets.Clear();
 
-            // Invocar VFX d'explosió del pool
             if (ObjectPool.Instance != null && ObjectPool.Instance.HasPool(explosionVFXPoolKey))
             {
                 ObjectPool.Instance.Spawn(explosionVFXPoolKey, transform.position, Quaternion.identity);

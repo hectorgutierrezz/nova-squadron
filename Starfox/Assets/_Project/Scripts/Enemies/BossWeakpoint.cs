@@ -5,10 +5,6 @@ using Starfox.Core;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Punts dèbils o subsistemes destruïbles del Boss Final (canons d'ala, generador d'escut, nucli).
-    /// Implementa IDamageable, amb hit-flash, foc residual i notificació al BossController.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class BossWeakpoint : MonoBehaviour, IDamageable
     {
@@ -130,7 +126,7 @@ namespace Starfox.Enemies
 
             if (!isVulnerable)
             {
-                // Feedback visual de blindatge (escut actiu), però sense rebre dany
+                // Amb l'escut actiu hi ha espurnes i so, però no dany
                 if (hitSparksVFX != null) hitSparksVFX.Play();
                 if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
                 return;

@@ -4,10 +4,6 @@ using Starfox.Player;
 
 namespace Starfox.UI
 {
-    /// <summary>
-    /// Gestiona els reticles d'apuntat: un reticle proper alineat amb la línia de tret de la nau
-    /// i un reticle llunyà al punt 3D de convergència del ratolí per donar sensació de profunditat.
-    /// </summary>
     [DefaultExecutionOrder(20)]
     public class CrosshairController : MonoBehaviour
     {

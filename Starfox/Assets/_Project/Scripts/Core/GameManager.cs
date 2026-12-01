@@ -13,9 +13,6 @@ namespace Starfox.Core
         Victory
     }
 
-    /// <summary>
-    /// Gestor global del cicle de vida del joc, vides globals i canvis d'escena.
-    /// </summary>
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
@@ -137,7 +134,7 @@ namespace Starfox.Core
 
         private void Update()
         {
-            // Tecla ESC per pausar o reprendre durant la partida
+            // ESC pausa o reprèn la partida
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (CurrentState == GameState.Playing || CurrentState == GameState.Paused)
@@ -170,13 +167,12 @@ namespace Starfox.Core
 
             if (CurrentLives > 0)
             {
-                // Reaparició des de l'últim checkpoint assolit
+                // Reaparició a l'últim checkpoint
                 StopRespawnRoutine();
                 respawnCoroutine = StartCoroutine(RespawnRoutine());
             }
             else
             {
-                // Seqüència de Game Over
                 SetState(GameState.GameOver);
             }
         }
@@ -196,7 +192,7 @@ namespace Starfox.Core
             respawnCoroutine = null;
             if (CurrentState != GameState.Playing) yield break;
 
-            // Notificar reaparició sense re-disparar banners ni SFX de "Checkpoint Assolit"
+            // Es demana la reaparició sense tornar a mostrar el bàner ni el so de checkpoint
             GameEvents.TriggerRespawnRequested(CurrentCheckpointIndex);
         }
 

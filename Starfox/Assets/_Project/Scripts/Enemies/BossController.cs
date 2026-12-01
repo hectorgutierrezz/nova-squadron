@@ -17,14 +17,6 @@ namespace Starfox.Enemies
         Defeated
     }
 
-    /// <summary>
-    /// Controlador principal del Boss Final (Requeriment #4 del PDF).
-    /// Executa un combat èpic en múltiples fases:
-    /// 1. Destrucció de subsistemes d'ala (BossWeakpoint) mentre el nucli està blindat.
-    /// 2. Caiguda de l'escut i exposició del nucli central amb escombrat làser telegrafiat.
-    /// 3. Fase crítica enfurismada a <30% de vida amb llançament combinat de míssils i ràfegues.
-    /// 4. Seqüència de destrucció no instantània (cataracta de multi-explosions, fallada estructural i explosió final massiva).
-    /// </summary>
     public class BossController : MonoBehaviour
     {
         [Header("Identificació i Vida Global")]
@@ -55,7 +47,7 @@ namespace Starfox.Enemies
         [SerializeField] private float missileInterval = 5.0f;
         [SerializeField] private float sweepBeamInterval = 7.5f;
 
-        // Valors originals de cadència per restaurar-los exactament en ResetBoss()
+        // Cadències de l'Inspector, per restaurar-les a ResetBoss
         private float originalLaserBurstInterval;
         private float originalMissileInterval;
         private float originalSweepBeamInterval;
@@ -107,7 +99,6 @@ namespace Starfox.Enemies
                 finalExplosionInitialLocalPos = finalMassiveExplosionVFX.transform.localPosition;
             }
 
-            // Guardar valors originals de cadència per restaurar-los exactament en ResetBoss()
             originalLaserBurstInterval = laserBurstInterval;
             originalMissileInterval = missileInterval;
             originalSweepBeamInterval = sweepBeamInterval;
@@ -123,7 +114,7 @@ namespace Starfox.Enemies
             if (coreShieldVisual != null) coreShieldVisual.SetActive(true);
             if (criticalSmokeVFX != null) criticalSmokeVFX.Stop();
 
-            // En estat Dormant, els punts dèbils encara no reben dany abans d'entrar a l'arena
+            // Fins que no s'entra a l'arena, els punts dèbils no reben dany
             SetWeakpointsDormant();
             SetEmergencyLights(false);
         }
@@ -137,7 +128,7 @@ namespace Starfox.Enemies
                 playerHealth = player.GetComponent<PlayerHealthShield>();
             }
 
-            // Subscripció als punts dèbils (dany en temps real i destrucció)
+            // Dany i destrucció de cada punt dèbil
             if (leftWingWeakpoint != null)
             {
                 leftWingWeakpoint.OnWeakpointDamaged += HandleWeakpointDamaged;
@@ -199,10 +190,10 @@ namespace Starfox.Enemies
         private void UpdateBossMovement()
         {
             float speedMultiplier = isEnraged ? 1.6f : 1.0f;
-            // Acumular hoverTime contínuament evita el salt de fase sobtat en entrar en Enraged
+            // hoverTime s'acumula sempre; així no hi ha un salt de posició en entrar a la fase enfurismada
             hoverTime += Time.deltaTime * hoverSpeed * speedMultiplier;
 
-            // Patró en 8 / Lissajous per donar presència viva i dinàmica
+            // Trajectòria en forma de 8 (Lissajous)
             float offsetX = Mathf.Sin(hoverTime) * hoverWidth;
             float offsetY = Mathf.Cos(hoverTime * 2f) * hoverHeight;
             float tiltZ = -Mathf.Cos(hoverTime) * tiltAngle;
@@ -224,21 +215,21 @@ namespace Starfox.Enemies
             missileTimer += delta;
             beamTimer += delta;
 
-            // Ràfegues de trets làser bàsics
+            // Ràfegues de làser
             if (laserTimer >= laserBurstInterval)
             {
                 laserTimer = 0f;
                 FireLaserBursts();
             }
 
-            // Llançament de míssils guiats
+            // Míssils guiats
             if (missileTimer >= missileInterval)
             {
                 missileTimer = 0f;
                 LaunchMissiles();
             }
 
-            // Feix làser escombrat (només actiu quan el nucli està exposat o en rage)
+            // Feix escombrat, només amb el nucli exposat o en la fase enfurismada
             if (isCoreExposed && sweepLaserBeam != null && !sweepLaserBeam.IsFiring)
             {
                 if (beamTimer >= sweepBeamInterval)
@@ -248,7 +239,7 @@ namespace Starfox.Enemies
                 }
             }
 
-            // Comprovació de pas a fase crítica enfurismada
+            // Pas a la fase enfurismada
             if (!isEnraged && currentHealth <= (maxHealth * 0.3f))
             {
                 EnterEnragedPhase();
@@ -298,7 +289,7 @@ namespace Starfox.Enemies
             currentHealth = maxHealth;
             isCoreExposed = false;
 
-            // Activar vulnerabilitat de les ales i mantenir el nucli protegit fins abatre-les
+            // Les ales passen a ser vulnerables; el nucli continua protegit fins que caiguin
             if (leftWingWeakpoint != null) leftWingWeakpoint.SetVulnerable(true);
             if (rightWingWeakpoint != null) rightWingWeakpoint.SetVulnerable(true);
             if (coreWeakpoint != null) coreWeakpoint.SetVulnerable(false);
@@ -372,7 +363,7 @@ namespace Starfox.Enemies
 
             RecalculateBossHealth();
 
-            // Comprovar si totes dues ales estan abatudes per exposar el nucli (fins i tot si ja ha entrat a Phase3_Enraged!)
+            // Amb les dues ales abatudes s'exposa el nucli, també si ja s'havia entrat a Phase3_Enraged
             bool leftDown = leftWingWeakpoint == null || leftWingWeakpoint.IsDestroyed;
             bool rightDown = rightWingWeakpoint == null || rightWingWeakpoint.IsDestroyed;
 
@@ -390,7 +381,7 @@ namespace Starfox.Enemies
                 currentPhase = BossPhase.Phase2_CoreExposed;
             }
 
-            // Col·lapse de l'escut central i exposició del nucli al dany
+            // Cau l'escut i el nucli comença a rebre dany
             if (coreShieldVisual != null)
             {
                 coreShieldVisual.SetActive(false);
@@ -448,13 +439,13 @@ namespace Starfox.Enemies
         #region Seqüència No Instantània de Destrucció (Illusion of Life)
         private void CleanupBossHazards()
         {
-            BossMissile[] missiles = FindObjectsByType<BossMissile>(FindObjectsSortMode.None);
+            BossMissile[] missiles = FindObjectsByType<BossMissile>();
             for (int i = 0; i < missiles.Length; i++)
             {
                 if (missiles[i] != null) Destroy(missiles[i].gameObject);
             }
 
-            EnemyLaserProjectile[] lasers = FindObjectsByType<EnemyLaserProjectile>(FindObjectsSortMode.None);
+            EnemyLaserProjectile[] lasers = FindObjectsByType<EnemyLaserProjectile>();
             for (int i = 0; i < lasers.Length; i++)
             {
                 if (lasers[i] != null && lasers[i].gameObject.activeSelf) lasers[i].ForceReturnToPool();
@@ -465,15 +456,15 @@ namespace Starfox.Enemies
         {
             currentPhase = BossPhase.Defeated;
 
-            // Aturar feix làser i netejar míssils/projectils enemics perquè el jugador no pugui morir durant la victòria
+            // S'atura el feix i es netegen míssils i projectils perquè el jugador no mori durant la victòria
             if (sweepLaserBeam != null) sweepLaserBeam.StopBeam();
             CleanupBossHazards();
 
-            // Breu alentiment cinemàtic centralitzat a GameFeelHelper (respecta la Pausa!)
+            // Càmera lenta breu a través de GameFeelHelper, que respecta la pausa
             GameFeelHelper.TriggerHitStop(0.4f, 0.35f);
             yield return new WaitForSeconds(0.15f);
 
-            // 1. Cascada de multi-explosions localitzades al llarg de l'estructura
+            // Explosions encadenades al llarg de la nau
             int burstCount = explosionBurstPoints != null && explosionBurstPoints.Length > 0 ? explosionBurstPoints.Length : 6;
             for (int i = 0; i < burstCount; i++)
             {
@@ -498,14 +489,14 @@ namespace Starfox.Enemies
                     CameraShake.Instance.Shake(0.4f, 0.25f);
                 }
 
-                // Inclinació inercial i caiguda gradual de la nau
+                // La nau s'inclina i va caient
                 transform.position += Vector3.down * 0.8f;
                 transform.Rotate(Vector3.forward * 4f);
 
                 yield return new WaitForSeconds(0.45f);
             }
 
-            // 2. Gran Detonació Cataclísmica Final (sense destruir la instància d'escena per permetre ResetBoss!)
+            // Explosió final; la instància no es destrueix perquè ResetBoss la pugui reutilitzar
             if (finalMassiveExplosionVFX != null)
             {
                 finalMassiveExplosionVFX.transform.SetParent(null, true);
@@ -527,7 +518,7 @@ namespace Starfox.Enemies
                 CameraShake.Instance.Shake(1.2f, 0.85f);
             }
 
-            // 3. Desaparició gradual en caiguda
+            // Cau i s'encongeix fins a desaparèixer
             float fadeOutTimer = 0f;
             Vector3 startScale = transform.localScale;
             while (fadeOutTimer < 1.0f)
@@ -540,14 +531,11 @@ namespace Starfox.Enemies
 
             gameObject.SetActive(false);
 
-            // 4. Notificar la victòria al sistema
+            // Es notifica la victòria
             GameEvents.TriggerBossDefeated();
         }
         #endregion
 
-        /// <summary>
-        /// Restableix l'estat del Boss si el jugador reapareix a un checkpoint anterior.
-        /// </summary>
         public void ResetBoss()
         {
             StopAllCoroutines();
@@ -563,7 +551,7 @@ namespace Starfox.Enemies
             missileTimer = 0f;
             beamTimer = 0f;
 
-            // Restaurar exactament els valors de l'inspector (no hardcoded)
+            // Es tornen a posar les cadències de l'Inspector
             laserBurstInterval = originalLaserBurstInterval;
             missileInterval = originalMissileInterval;
             sweepBeamInterval = originalSweepBeamInterval;

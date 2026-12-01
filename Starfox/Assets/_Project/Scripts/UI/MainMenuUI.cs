@@ -6,10 +6,6 @@ using Starfox.Core;
 
 namespace Starfox.UI
 {
-    /// <summary>
-    /// Controlador de la interfície del Menú Principal.
-    /// Gestiona l'arrencada de partida, navegació a crèdits, opcions de volum i sortida.
-    /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
         [Header("Botons Principals")]
@@ -44,10 +40,10 @@ namespace Starfox.UI
                 titleInitialPos = titleTransform.anchoredPosition;
             }
 
-            // Inicialitza sliders a Start() per garantir que AudioManager.Awake() ja s'ha executat
+            // Els sliders s'inicialitzen a Start perquè AudioManager.Awake ja s'hagi executat
             SetupOptionsSliders();
 
-            // Assegura cursor desbloquejat i visible al menú
+            // Al menú el cursor ha de ser visible i lliure
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 

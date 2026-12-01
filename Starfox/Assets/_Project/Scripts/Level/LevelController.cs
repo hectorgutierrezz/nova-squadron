@@ -18,13 +18,6 @@ namespace Starfox.Level
         public string description;
     }
 
-    /// <summary>
-    /// Controlador mestre de la progressió del nivell seguint la calibració de ~5 minuts totals (B5.1):
-    /// - Tram 1 (0:00–1:35 / 95s / Z: 0–2375m): Entrada urbana, caces interceptors, anells de guarició.
-    /// - Tram 2 (1:35–3:10 / 95s / Z: 2375–4750m): Canyó amb asteroides, vehicles terrestres, millores de làser.
-    /// - Tram 3 (3:10–4:15 / 65s / Z: 4750–6375m): Base fortificada amb torretes fixes, barreres làser, bombes.
-    /// - Tram 4 (4:15–5:00 / 45s / Z: 6375m): Arena del Boss Final amb aturada del raïl fins a la victòria.
-    /// </summary>
     [DefaultExecutionOrder(-15)]
     public class LevelController : MonoBehaviour
     {
@@ -153,10 +146,8 @@ namespace Starfox.Level
 
             float currentZ = railMover.transform.position.z;
 
-            // Detectar canvi de tram
             UpdateCurrentSegment();
 
-            // Detectar arribada a l'arena del Boss
             if (!isBossArenaReached && currentZ >= bossArenaZ)
             {
                 ReachBossArena();
@@ -185,20 +176,20 @@ namespace Starfox.Level
         {
             isBossArenaReached = true;
 
-            // Garantir que el checkpoint 3 queda registrat en arribar a l'arena del Boss
+            // En arribar a l'arena queda registrat el checkpoint 3
             if (GameManager.Instance != null && GameManager.Instance.CurrentCheckpointIndex < 3)
             {
                 GameManager.Instance.SetCheckpointIndex(3);
             }
 
-            // Aturar l'avanç continu en Z del raïl (la nau manté moviment lliure X/Y amb WASD)
+            // El raïl s'atura; la nau es continua movent en X/Y
             if (railMover != null)
             {
                 railMover.SetPause(true);
                 railMover.TeleportToZ(bossArenaZ);
             }
 
-            // Activar el Boss fins i tot si estava inactiu
+            // El boss s'activa encara que el GameObject estigués desactivat
             if (bossController == null)
             {
                 bossController = FindAnyObjectByType<BossController>(FindObjectsInactive.Include);
@@ -227,7 +218,7 @@ namespace Starfox.Level
                 bossController.ResetBoss();
             }
 
-            // Restablir entitats independents (fora de WaveTrigger.preplacedWaveRoot) per davant de respawnPos.z
+            // Entitats de fora de les onades (preplacedWaveRoot) que són per davant del punt de reaparició
             ResetStandaloneEntitiesAhead(respawnPos.z);
 
             if (respawnPos.z < bossArenaZ)
@@ -240,7 +231,7 @@ namespace Starfox.Level
             }
             else
             {
-                // Salt directe / reaparició a l'arena del Boss (tecla debug '3'): re-activar l'arena i aturar el raïl
+                // Reaparició o salt a l'arena (tecla 3): es torna a activar l'arena i s'atura el raïl
                 ReachBossArena();
             }
             UpdateCurrentSegment();
@@ -249,7 +240,7 @@ namespace Starfox.Level
         private void ResetStandaloneEntitiesAhead(float minZ)
         {
             var waveRoots = new HashSet<Transform>();
-            WaveTrigger[] waves = FindObjectsByType<WaveTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            WaveTrigger[] waves = FindObjectsByType<WaveTrigger>(FindObjectsInactive.Include);
             for (int i = 0; i < waves.Length; i++)
             {
                 if (waves[i].PreplacedWaveRoot != null) waveRoots.Add(waves[i].PreplacedWaveRoot.transform);
@@ -264,35 +255,35 @@ namespace Starfox.Level
                 return false;
             }
 
-            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsInactive.Include);
             for (int i = 0; i < pickups.Length; i++)
             {
                 if (!pickups[i].IsRuntimeDrop && !IsManagedByWave(pickups[i].transform) && pickups[i].transform.position.z >= minZ - 5f)
                     pickups[i].ResetPickup();
             }
 
-            AsteroidObstacle[] asteroids = FindObjectsByType<AsteroidObstacle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            AsteroidObstacle[] asteroids = FindObjectsByType<AsteroidObstacle>(FindObjectsInactive.Include);
             for (int i = 0; i < asteroids.Length; i++)
             {
                 if (!IsManagedByWave(asteroids[i].transform) && asteroids[i].transform.position.z >= minZ - 5f)
                     asteroids[i].ResetObstacle();
             }
 
-            LaserGateObstacle[] gates = FindObjectsByType<LaserGateObstacle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            LaserGateObstacle[] gates = FindObjectsByType<LaserGateObstacle>(FindObjectsInactive.Include);
             for (int i = 0; i < gates.Length; i++)
             {
                 if (!IsManagedByWave(gates[i].transform) && gates[i].transform.position.z >= minZ - 5f)
                     gates[i].ResetObstacle();
             }
 
-            BuildingObstacle[] buildings = FindObjectsByType<BuildingObstacle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            BuildingObstacle[] buildings = FindObjectsByType<BuildingObstacle>(FindObjectsInactive.Include);
             for (int i = 0; i < buildings.Length; i++)
             {
                 if (!IsManagedByWave(buildings[i].transform) && buildings[i].transform.position.z >= minZ - 5f)
                     buildings[i].ResetObstacle();
             }
 
-            EnemyBase[] enemies = FindObjectsByType<EnemyBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            EnemyBase[] enemies = FindObjectsByType<EnemyBase>(FindObjectsInactive.Include);
             for (int i = 0; i < enemies.Length; i++)
             {
                 if (!IsManagedByWave(enemies[i].transform) && enemies[i].transform.position.z >= minZ - 5f)
@@ -307,12 +298,9 @@ namespace Starfox.Level
 
         private void HandleBossDefeated()
         {
-            // El GameManager activarà l'estat GameState.Victory
+            // L'estat Victory el posa el GameManager
         }
 
-        /// <summary>
-        /// Torna a activar l'avanç del raïl (si fos necessari per a una cinemàtica de sortida post-boss).
-        /// </summary>
         public void ResumeRailMovement()
         {
             if (railMover != null)

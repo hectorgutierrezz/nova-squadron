@@ -5,11 +5,6 @@ using Starfox.Player;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Canó làser pesat telegrafiat del Boss Final.
-    /// Fase 1: Telegrafia amb feix guia d'avís i so de càrrega d'energia.
-    /// Fase 2: Descàrrega d'un feix d'alta energia que escombra l'arena i infligeix dany continu/crític.
-    /// </summary>
     public class BossLaserBeam : MonoBehaviour
     {
         [Header("Configuració del Feix")]
@@ -38,6 +33,7 @@ namespace Starfox.Enemies
         private AudioSource audioSource;
         private bool isFiring = false;
         private Quaternion initialLocalRotation;
+        private readonly RaycastHit[] hitBuffer = new RaycastHit[16];
 
         public bool IsFiring => isFiring;
 
@@ -61,9 +57,6 @@ namespace Starfox.Enemies
             StopBeam();
         }
 
-        /// <summary>
-        /// Inicia la seqüència telegrafiada de tret làser.
-        /// </summary>
         public void FireTelegraphedBeam(Transform playerTarget)
         {
             if (isFiring || !isActiveAndEnabled) return;
@@ -74,7 +67,7 @@ namespace Starfox.Enemies
         {
             isFiring = true;
 
-            // 1. Fase de Càrrega i Telegrafia (avís visual + sonor orientant el canó cap a l'objectiu)
+            // Càrrega: avís visual i sonor mentre el canó apunta al jugador
             if (chargeParticles != null) chargeParticles.Play();
             if (audioSource != null && chargeSFX != null) audioSource.PlayOneShot(chargeSFX);
 
@@ -114,7 +107,7 @@ namespace Starfox.Enemies
             if (chargeLineRenderer != null) chargeLineRenderer.enabled = false;
             if (chargeParticles != null) chargeParticles.Stop();
 
-            // 2. Fase de Tret Potent amb Escombrat monòton (-sweepAngle/2 -> +sweepAngle/2) centrat en la direcció telegrafiada
+            // Tret: escombrat de -sweepAngle/2 a +sweepAngle/2 al voltant de la direcció avisada
             if (firingMuzzleParticles != null) firingMuzzleParticles.Play();
             if (audioSource != null && fireSFX != null) audioSource.PlayOneShot(fireSFX);
             if (beamLineRenderer != null) beamLineRenderer.enabled = true;
@@ -139,7 +132,7 @@ namespace Starfox.Enemies
                 fireTimer += Time.deltaTime;
                 float progress = Mathf.Clamp01(fireTimer / safeFireDuration);
 
-                // Escombrat suau i monòton d'esquerra a dreta amb Ease-In / Ease-Out
+                // D'esquerra a dreta, amb acceleració i frenada suaus
                 float eased = progress * progress * (3f - 2f * progress);
                 float angle = Mathf.Lerp(-sweepAngle * 0.5f, sweepAngle * 0.5f, eased);
                 transform.localRotation = lockedLocalRot * Quaternion.Euler(0f, angle, 0f);
@@ -147,14 +140,16 @@ namespace Starfox.Enemies
                 Vector3 startPos = transform.position;
                 Vector3 endPos = startPos + transform.forward * beamLength;
 
-                // Test de col·lisió travessant el propi cos del Boss, projectils i triggers invisibles
-                RaycastHit[] hits = Physics.SphereCastAll(startPos, 1.2f, transform.forward, beamLength, hitLayers);
-                if (hits != null && hits.Length > 0)
+                // El feix travessa el boss, els projectils i els triggers invisibles
+                // NonAlloc + ordenació per inserció: evita crear un array i una lambda cada frame
+                int hitCount = Physics.SphereCastNonAlloc(startPos, 1.2f, transform.forward, hitBuffer, beamLength, hitLayers);
+                if (hitCount > 0)
                 {
-                    System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-                    for (int i = 0; i < hits.Length; i++)
+                    SortHitsByDistance(hitCount);
+                    for (int i = 0; i < hitCount; i++)
                     {
-                        Collider col = hits[i].collider;
+                        RaycastHit hit = hitBuffer[i];
+                        Collider col = hit.collider;
                         if (col == null) continue;
 
                         if (col.CompareTag("Boss") || col.GetComponentInParent<BossController>() != null || col.GetComponentInParent<BossWeakpoint>() != null) continue;
@@ -166,7 +161,7 @@ namespace Starfox.Enemies
 
                         if (col.CompareTag("Player") || col.GetComponentInParent<PlayerShipController>() != null)
                         {
-                            endPos = hits[i].point;
+                            endPos = hit.point;
                             var playerHealth = col.GetComponentInParent<PlayerHealthShield>();
                             if (playerHealth != null)
                             {
@@ -177,7 +172,7 @@ namespace Starfox.Enemies
 
                         if (!col.isTrigger)
                         {
-                            endPos = hits[i].point;
+                            endPos = hit.point;
                             break;
                         }
                     }
@@ -192,7 +187,7 @@ namespace Starfox.Enemies
                 yield return null;
             }
 
-            // 3. Finalització i retorn a repòs
+            // Final: el canó torna a la posició de repòs
             transform.localRotation = initialLocalRotation;
             if (beamLineRenderer != null) beamLineRenderer.enabled = false;
             if (firingMuzzleParticles != null) firingMuzzleParticles.Stop();
@@ -209,6 +204,21 @@ namespace Starfox.Enemies
             if (chargeParticles != null) chargeParticles.Stop();
             if (firingMuzzleParticles != null) firingMuzzleParticles.Stop();
             isFiring = false;
+        }
+
+        private void SortHitsByDistance(int count)
+        {
+            for (int i = 1; i < count; i++)
+            {
+                RaycastHit current = hitBuffer[i];
+                int j = i - 1;
+                while (j >= 0 && hitBuffer[j].distance > current.distance)
+                {
+                    hitBuffer[j + 1] = hitBuffer[j];
+                    j--;
+                }
+                hitBuffer[j + 1] = current;
+            }
         }
     }
 }

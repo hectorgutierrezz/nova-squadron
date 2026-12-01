@@ -5,11 +5,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Gestiona l'escut de protecció de la nau, la recepció de dany per trets o xocs sòlids,
-    /// la immunitat davant projectils durant el Barrel Roll, la seqüència de destrucció no instantània
-    /// i la restauració en reaparèixer als checkpoints.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     [RequireComponent(typeof(Rigidbody))]
     [RequireComponent(typeof(ArwingShipHierarchy))]
@@ -73,7 +68,6 @@ namespace Starfox.Player
             bombWeapon = GetComponent<BombWeapon>();
             railMover = GetComponentInParent<RailMover>();
 
-            // Configuració de col·lisions físiques
             if (TryGetComponent<Rigidbody>(out var rb))
             {
                 rb.isKinematic = true;
@@ -86,7 +80,7 @@ namespace Starfox.Player
                 col.isTrigger = true;
             }
 
-            // Cache només dels renderers de malla (excloent ParticleSystemRenderer i TrailRenderer)
+            // Només els renderers de malla; les partícules i les esteles no han de parpellejar
             var allRenderers = new List<Renderer>();
             if (hierarchy != null && hierarchy.VisualsContainer != null)
             {
@@ -131,31 +125,24 @@ namespace Starfox.Player
             SetRenderersVisible(true);
         }
 
-        /// <summary>
-        /// Aplica dany a l'escut verificant estat de joc, Barrel Roll i I-Frames.
-        /// </summary>
         public void TakeDamage(float damage, bool isSolidCollision = false)
         {
             if (isDead || damage <= 0f || Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Si està fent Barrel Roll davant projectils enemics, deflexió completa
+            // Durant el barrel roll els projectils es desvien sense fer mal
             if (!isSolidCollision && barrelRoll != null && barrelRoll.IsInvulnerable)
             {
                 OnProjectileDeflected();
                 return;
             }
 
-            // Si té i-frames temporals actius, ignorar
+            // Invulnerabilitat temporal després d'un impacte o d'una reaparició
             if (isInvulnerable) return;
 
             ApplyShieldDamage(damage, triggerIFrames: true, playFeedback: true);
         }
 
-        /// <summary>
-        /// Aplica dany continu per frame (p. ex. raig làser escombrat del Boss) sense activar
-        /// i-frames de 0.5s que descartarien la resta del raig, mantenint feedback controlat.
-        /// </summary>
         public void TakeContinuousDamage(float damage, bool isSolidCollision = true)
         {
             if (isDead || damage <= 0f || Time.timeScale <= 0f) return;
@@ -211,15 +198,8 @@ namespace Starfox.Player
             }
         }
 
-        /// <summary>
-        /// Wrapper de conveniència per aplicar dany sòlid (xoc físic) sense passar el paràmetre booleà.
-        /// Cridat per BuildingObstacle, BossMissile i BossLaserBeam.
-        /// </summary>
         public void TakeSolidCollisionDamage(float damage) => TakeDamage(damage, isSolidCollision: true);
 
-        /// <summary>
-        /// Restaura punts d'escut (p. ex. en recollir un Supply Ring).
-        /// </summary>
         public void HealShield(float amount)
         {
             if (isDead) return;
@@ -249,7 +229,7 @@ namespace Starfox.Player
             }
             isInvulnerable = false;
 
-            // Aturar avanç del raïl i desactivar controls
+            // S'atura el raïl i es desactiven els controls
             if (railMover == null) railMover = GetComponentInParent<RailMover>();
             if (railMover != null) railMover.SetPause(true);
 
@@ -261,20 +241,20 @@ namespace Starfox.Player
             }
             if (laserWeapon != null)
             {
-                laserWeapon.ResetLaserLevel(); // Requisit PDF: es perden totes les millores
+                laserWeapon.ResetLaserLevel(); // En morir es perden les millores del làser
                 laserWeapon.enabled = false;
             }
             if (bombWeapon != null) bombWeapon.enabled = false;
             if (shipCollider != null) shipCollider.enabled = false;
 
-            // Aturar propulsors perquè no cremin a l'aire mentre la nau és destruïda
+            // Els propulsors s'apaguen mentre la nau és destruïda
             if (hierarchy != null)
             {
                 if (hierarchy.LeftEngineVFX != null) hierarchy.LeftEngineVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 if (hierarchy.RightEngineVFX != null) hierarchy.RightEngineVFX.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
 
-            // Amagar el model visual de la nau (sense desactivar mai el GameObject arrel del jugador!)
+            // S'amaga el model però no l'arrel: els scripts del jugador han de continuar actius
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
             if (visuals != transform)
             {
@@ -285,7 +265,7 @@ namespace Starfox.Player
                 SetRenderersVisible(false);
             }
 
-            // Efecte de gran explosió (si era fill de visuals, assegurar que està actiu o usar pool)
+            // Explosió: si l'efecte penja de Visuals ha d'estar actiu; si no, s'usa el pool
             if (deathExplosionVFX != null && deathExplosionVFX.gameObject.activeInHierarchy)
             {
                 deathExplosionVFX.transform.position = transform.position;
@@ -312,7 +292,7 @@ namespace Starfox.Player
             currentShield = maxShield;
             GameEvents.TriggerShieldChanged(currentShield, maxShield);
 
-            // Reaparèixer i reactivar visuals i propulsors
+            // Es tornen a mostrar el model i els propulsors
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
             if (visuals != transform)
             {
@@ -329,7 +309,7 @@ namespace Starfox.Player
                 if (hierarchy.RightEngineVFX != null) { hierarchy.RightEngineVFX.Clear(true); hierarchy.RightEngineVFX.Play(true); }
             }
 
-            // Reactivar controls de moviment, col·lisions i armes
+            // Es reactiven els controls, les col·lisions i les armes
             if (shipCollider != null) shipCollider.enabled = true;
             if (shipController != null) shipController.enabled = true;
             if (barrelRoll != null)
@@ -340,10 +320,10 @@ namespace Starfox.Player
             if (laserWeapon != null) laserWeapon.enabled = true;
             if (bombWeapon != null) bombWeapon.enabled = true;
 
-            // NOTA: NO cridem railMover.SetPause(false) aquí! CheckpointManager ja el despausa abans de
-            // disparar OnPlayerRespawned, i LevelController decideix si cal mantenir-lo pausat a l'arena del Boss.
+            // No es crida railMover.SetPause(false): CheckpointManager ja el reprèn abans de
+            // disparar OnPlayerRespawned, i LevelController decideix si s'ha de quedar aturat a l'arena del boss
 
-            // Finestra d'invulnerabilitat temporal post-reaparició amb parpelleig suau
+            // Invulnerabilitat temporal després de reaparèixer, amb parpelleig
             StartInvulnerability(respawnInvulnerabilityDuration, 0.12f);
         }
 
@@ -401,13 +381,13 @@ namespace Starfox.Player
         {
             if (isDead) return;
 
-            // Ignorar el mateix jugador, fills o projectils propis
+            // S'ignoren el jugador, els seus fills i els seus projectils
             if (target.CompareTag("Player") || target.transform.IsChildOf(transform)) return;
             if (target.GetComponent<PlayerLaserProjectile>() != null || target.GetComponent<PlayerBombProjectile>() != null) return;
 
-            // Si l'entitat ja té un controlador propi que aplica el seu dany exacte i VFX/condicions
-            // (p. ex. LaserGateObstacle desactivat, BuildingObstacle amb pushback, BossMissile, EnemyLaserProjectile),
-            // deleguem en ella per evitar dany duplicat o condicions de carrera.
+            // Les entitats amb script propi (LaserGateObstacle, BuildingObstacle, BossMissile,
+            // EnemyLaserProjectile) ja apliquen el seu dany i els seus efectes; aquí no es fa res
+            // per no duplicar el dany
             if (target.GetComponentInParent<Starfox.Enemies.EnemyLaserProjectile>() != null ||
                 target.GetComponentInParent<Starfox.Enemies.BossMissile>() != null ||
                 target.GetComponentInParent<Starfox.Level.ObstacleBase>() != null ||
@@ -416,14 +396,14 @@ namespace Starfox.Player
                 return;
             }
 
-            // Col·lisió amb projectils enemics genèrics (sense EnemyLaserProjectile/BossMissile)
+            // Projectils enemics sense script propi
             if (target.CompareTag("EnemyProjectile"))
             {
                 TakeDamage(defaultProjectileDamage, isSolidCollision: false);
                 return;
             }
 
-            // Col·lisió sòlida amb geometria genèrica o el propi Boss
+            // Xoc amb geometria sense script propi o amb el boss
             if (target.CompareTag("Obstacle") || target.CompareTag("Building") || target.CompareTag("Environment") ||
                 target.CompareTag("Boss") ||
                 target.GetComponentInParent<Starfox.Enemies.BossWeakpoint>() != null ||
@@ -433,7 +413,7 @@ namespace Starfox.Player
                 return;
             }
 
-            // Col·lisió per xoc directe contra naus enemigues (sense dany gratuït si el jugador té i-frames)
+            // Xoc amb una nau enemiga (l'enemic no rep mal si el jugador és invulnerable)
             if (target.CompareTag("Enemy") || target.GetComponentInParent<Starfox.Enemies.EnemyBase>() != null)
             {
                 bool wasInvulnerable = isInvulnerable;

@@ -4,10 +4,6 @@ using Starfox.Player;
 
 namespace Starfox.Enemies
 {
-    /// <summary>
-    /// Projectil làser disparat pels enemics contra la nau del jugador.
-    /// Pot ser deflectat pel Barrel Roll de la nau si està activa la invulnerabilitat.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     [RequireComponent(typeof(Rigidbody))]
     public class EnemyLaserProjectile : MonoBehaviour
@@ -94,7 +90,7 @@ namespace Starfox.Enemies
         {
             if (hasImpacted) return;
 
-            // Ignorar altres enemics, el Boss, míssils del Boss, projectils i triggers invisibles de nivell/pickups
+            // S'ignoren enemics, el boss i els seus míssils, altres projectils i els triggers de nivell i d'ítems
             if (other.CompareTag("Enemy") || other.GetComponentInParent<EnemyBase>() != null) return;
             if (other.CompareTag("Boss") || other.GetComponentInParent<BossController>() != null || other.GetComponentInParent<BossWeakpoint>() != null) return;
             if (other.CompareTag("EnemyProjectile") || other.GetComponent<EnemyLaserProjectile>() != null || other.GetComponentInParent<BossMissile>() != null) return;
@@ -113,7 +109,6 @@ namespace Starfox.Enemies
 
             hasImpacted = true;
 
-            // Si col·lideix amb la nau del jugador
             if (other.TryGetComponent<PlayerHealthShield>(out var playerHealth))
             {
                 playerHealth.TakeDamage(damage, isSolidCollision: false);

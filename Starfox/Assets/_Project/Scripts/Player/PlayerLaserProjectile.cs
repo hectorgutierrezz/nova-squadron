@@ -4,9 +4,6 @@ using Starfox.Enemies;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Projectil làser disparat pel jugador que viatja a alta velocitat cap al punt d'apuntat.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     [RequireComponent(typeof(Rigidbody))]
     public class PlayerLaserProjectile : MonoBehaviour
@@ -64,7 +61,7 @@ namespace Starfox.Player
             Vector3 origin = transform.position;
             Vector3 dir = transform.forward;
 
-            // Swept Raycast anti-tunneling (a 120 u/s un làser pot saltar 2-4m per frame)
+            // Raycast del tram recorregut: a 120 u/s el làser avança 2-4 m per frame i podria travessar objectes
             if (stepDistance > 0.001f && Physics.Raycast(origin, dir, out RaycastHit hit, stepDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
                 if (!ShouldIgnoreCollider(hit.collider))
@@ -120,7 +117,6 @@ namespace Starfox.Player
         {
             hasImpacted = true;
 
-            // Detecció d'enemics i entitats destructibles (IDamageable)
             if (other.TryGetComponent<IDamageable>(out var target))
             {
                 target.TakeDamage(damage);

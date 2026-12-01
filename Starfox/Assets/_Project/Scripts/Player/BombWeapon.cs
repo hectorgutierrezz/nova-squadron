@@ -3,9 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Gestiona l'inventari i llançament de Bombes intel·ligents amb el botó dret del ratolí (RMB).
-    /// </summary>
     [RequireComponent(typeof(PlayerShipController))]
     [RequireComponent(typeof(ArwingShipHierarchy))]
     public class BombWeapon : MonoBehaviour
@@ -45,7 +42,7 @@ namespace Starfox.Player
             if (Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Disparar amb el botó dret del ratolí (RMB)
+            // Botó dret: bomba
             if (Input.GetMouseButtonDown(1) && Time.time >= nextBombTime && CurrentBombs > 0)
             {
                 LaunchBomb();
@@ -87,7 +84,7 @@ namespace Starfox.Player
             nextBombTime = Time.time + cooldownBetweenBombs;
             GameEvents.TriggerBombsChanged(CurrentBombs);
 
-            // Game Feel: Contundent retrocés de llançament de bomba
+            // Retrocés més fort que el del làser
             if (controller != null)
             {
                 controller.ApplyRecoil(0.22f);

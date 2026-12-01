@@ -8,12 +8,6 @@ using Starfox.Level;
 
 namespace Starfox.UI
 {
-    /// <summary>
-    /// HUD de combat estil Starfox 64.
-    /// Mostra la barra d'escut dinàmica amb codi de colors i parpelleig crític,
-    /// comptador de vides, bombes restants, indicador de nivell de làser,
-    /// notificació de checkpoints, flaix de dany i barra de salut del Boss.
-    /// </summary>
     public class GameplayHUD : MonoBehaviour
     {
         [Header("Escut del Jugador")]
@@ -189,7 +183,7 @@ namespace Starfox.UI
                 shieldSlider.normalizedValue = currentShieldRatio;
             }
 
-            // Canvi cromàtic dinàmic
+            // Color segons el percentatge d'escut
             Color shieldColor;
             if (currentShieldRatio > 0.5f)
             {
@@ -433,7 +427,7 @@ namespace Starfox.UI
                 checkpointBannerText.text = index == 3 ? "ARENA FINAL - BOSS FIGHT!" : $"CHECKPOINT {index} ASSOLIT!";
             }
 
-            // Fade In
+            // Aparició gradual
             float timer = 0f;
             while (timer < 0.3f)
             {
@@ -445,7 +439,7 @@ namespace Starfox.UI
             checkpointBannerGroup.alpha = 1f;
             yield return new WaitForSeconds(2.0f);
 
-            // Fade Out
+            // Desaparició gradual
             timer = 0f;
             while (timer < 0.5f)
             {

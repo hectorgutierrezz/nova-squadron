@@ -7,10 +7,6 @@ using Starfox.Enemies;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Gestiona els punts de control (Checkpoints) del nivell, el teletransport del raïl i de la nau,
-    /// la neteja de projectils en reaparèixer i la coordinació amb les tecles de debug 0-3.
-    /// </summary>
     [DefaultExecutionOrder(-25)]
     public class CheckpointManager : MonoBehaviour
     {
@@ -84,9 +80,6 @@ namespace Starfox.Core
             TeleportToCheckpoint(index, resetShipPosition: true);
         }
 
-        /// <summary>
-        /// Obté la posició en Z associada a un índex de checkpoint.
-        /// </summary>
         public float GetCheckpointZ(int index)
         {
             for (int i = 0; i < checkpoints.Count; i++)
@@ -100,42 +93,38 @@ namespace Starfox.Core
             return 0f;
         }
 
-        /// <summary>
-        /// Teletransporta el raïl i la nau a la posició Z exacta d'un checkpoint,
-        /// netejant projectils actius, restablint entitats i sincronitzant la càmera.
-        /// </summary>
         public void TeleportToCheckpoint(int index, bool resetShipPosition = true)
         {
             FindSceneReferences();
 
             float targetZ = GetCheckpointZ(index);
 
-            // 1. Reposicionar el Raïl (LevelController decidirà a OnPlayerRespawned si cal pausar-lo a l'arena del Boss)
+            // Raïl: LevelController decideix a OnPlayerRespawned si s'ha d'aturar a l'arena del boss
             if (railMover != null)
             {
                 railMover.TeleportToZ(targetZ);
                 railMover.SetPause(false);
             }
 
-            // 2. Reposicionar la nau a coordenades locals (0, 0, 0) i cancel·lar qualsevol Barrel Roll actiu
+            // Nau al centre del raïl i barrel roll cancel·lat
             if (playerShip != null && resetShipPosition)
             {
                 playerShip.ResetShipState(Vector3.zero);
             }
 
-            // 3. Sincronitzar la càmera de raïl immediatament
+            // La càmera se situa de cop, sense desplaçar-se des de la posició anterior
             if (cameraFollower != null)
             {
                 cameraFollower.SnapToTarget();
             }
 
-            // 4. Netejar projectils, VFX pooled, míssils i drops residuals
+            // Projectils, efectes del pool, míssils i drops que quedin de l'intent anterior
             CleanActiveProjectiles();
 
-            // 5. Restablir triggers de checkpoint estrictament posteriors (no el propi trigger de targetZ!)
+            // Només els checkpoints posteriors; el de targetZ no, o es tornaria a disparar
             ResetSubsequentTriggers(targetZ);
 
-            // 6. Notificar la reaparició / canvi d'estat amb la posició real del raïl
+            // Es notifica la reaparició amb la posició real del raïl
             Vector3 worldPos = railMover != null ? railMover.transform.position : new Vector3(0f, 0f, targetZ);
             GameEvents.TriggerPlayerRespawned(worldPos);
         }
@@ -148,27 +137,26 @@ namespace Starfox.Core
             }
             else
             {
-                PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>(FindObjectsSortMode.None);
+                PlayerLaserProjectile[] activeLasers = FindObjectsByType<PlayerLaserProjectile>();
                 for (int i = 0; i < activeLasers.Length; i++)
                 {
                     if (activeLasers[i].gameObject.activeSelf) activeLasers[i].ForceReturnToPool();
                 }
 
-                PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>(FindObjectsSortMode.None);
+                PlayerBombProjectile[] activeBombs = FindObjectsByType<PlayerBombProjectile>();
                 for (int i = 0; i < activeBombs.Length; i++)
                 {
                     if (activeBombs[i].gameObject.activeSelf) activeBombs[i].ForceReturnToPool();
                 }
 
-                EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>(FindObjectsSortMode.None);
+                EnemyLaserProjectile[] activeEnemyLasers = FindObjectsByType<EnemyLaserProjectile>();
                 for (int i = 0; i < activeEnemyLasers.Length; i++)
                 {
                     if (activeEnemyLasers[i].gameObject.activeSelf) activeEnemyLasers[i].ForceReturnToPool();
                 }
             }
 
-            // Neteja de míssils guiats del Boss
-            BossMissile[] activeMissiles = FindObjectsByType<BossMissile>(FindObjectsSortMode.None);
+            BossMissile[] activeMissiles = FindObjectsByType<BossMissile>();
             for (int i = 0; i < activeMissiles.Length; i++)
             {
                 if (activeMissiles[i] != null)
@@ -177,8 +165,8 @@ namespace Starfox.Core
                 }
             }
 
-            // Neteja de TOTS els ítems dropejats dinàmicament (incloent-hi inactius/zombis)
-            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            // Tots els drops creats en temps d'execució, també els inactius
+            PickupBase[] pickups = FindObjectsByType<PickupBase>(FindObjectsInactive.Include);
             for (int i = 0; i < pickups.Length; i++)
             {
                 if (pickups[i] != null && pickups[i].IsRuntimeDrop)
@@ -190,11 +178,11 @@ namespace Starfox.Core
 
         private void ResetSubsequentTriggers(float currentZ)
         {
-            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            CheckpointTrigger[] triggers = FindObjectsByType<CheckpointTrigger>(FindObjectsInactive.Include);
             for (int i = 0; i < triggers.Length; i++)
             {
-                // Només restablir triggers estrictament per davant del punt de reaparició;
-                // marcar els anteriors/actuals com a ja assolits per evitar doble disparament immediat.
+                // Només es restableixen els triggers per davant del punt de reaparició; l'actual i els anteriors
+                // es marquen com a assolits perquè no es tornin a disparar en reaparèixer
                 if (triggers[i].transform.position.z > currentZ + 5f)
                 {
                     triggers[i].ResetTrigger();

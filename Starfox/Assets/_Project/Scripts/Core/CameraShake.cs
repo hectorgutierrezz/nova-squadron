@@ -2,11 +2,6 @@ using UnityEngine;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Gestiona el tremolor suau de càmera (Camera Shake) quan la nau rep dany,
-    /// xoca o detona bombes i explosions grans.
-    /// Compatible tant si comparteix GameObject amb RailCameraFollower com si va en una càmera filla/independent.
-    /// </summary>
     [DefaultExecutionOrder(15)]
     public class CameraShake : MonoBehaviour
     {
@@ -78,7 +73,7 @@ namespace Starfox.Core
         {
             if (duration <= 0f || magnitude <= 0f) return;
 
-            // Comparar contra la intensitat efectiva actual (evita reiniciar un shake gegant ja gairebé acabat al 100%)
+            // Es compara amb la intensitat que queda, no amb la inicial, per no reiniciar un tremolor fort que ja s'acaba
             float currentEffective = (shakeTotalDuration > 0f && shakeDurationRemaining > 0f)
                 ? (shakeDurationRemaining / shakeTotalDuration) * shakeMagnitude
                 : 0f;
@@ -114,7 +109,7 @@ namespace Starfox.Core
                 return;
             }
 
-            // Utilitzem unscaledDeltaTime + PerlinNoise perquè el tremolor sigui independent dels FPS i visible durant Hit-Stop
+            // Amb unscaledDeltaTime i soroll Perlin el tremolor no depèn dels FPS i es veu durant el hit-stop
             float dt = Time.unscaledDeltaTime;
             noiseTime += dt * noiseFrequency;
 
@@ -136,7 +131,7 @@ namespace Starfox.Core
 
         private void LateUpdate()
         {
-            // Si RailCameraFollower és al mateix GameObject i està actiu, ell ja suma CurrentShakeOffset.
+            // Si RailCameraFollower és al mateix GameObject i està actiu, ja suma ell CurrentShakeOffset
             if (railFollowerOnSameObject != null && railFollowerOnSameObject.enabled) return;
 
             transform.localPosition -= lastAppliedLocalOffset;

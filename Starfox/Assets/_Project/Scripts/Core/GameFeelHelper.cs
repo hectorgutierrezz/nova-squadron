@@ -3,12 +3,6 @@ using UnityEngine;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Utilitat global de Game Feel i "Juice" (Bloc 7 FIB VJ).
-    /// Proporciona micro-congelació de temps (Hit-Stop) per transmetre contundència en impactes crítics,
-    /// xocs contra estructures sòlides i detonacions de bombes intel·ligents,
-    /// sense trencar el temps del menú de pausa ni les animacions de la interfície.
-    /// </summary>
     public class GameFeelHelper : MonoBehaviour
     {
         public static GameFeelHelper Instance { get; private set; }
@@ -86,9 +80,6 @@ namespace Starfox.Core
             }
         }
 
-        /// <summary>
-        /// Aplica una micro-pausa en el temps (Hit-Stop) o càmera lenta controlada.
-        /// </summary>
         public static void TriggerHitStop(float duration = 0.04f, float slowdownFactor = 0f)
         {
             if (Instance != null)
@@ -101,13 +92,13 @@ namespace Starfox.Core
         {
             if (duration <= 0f) return;
 
-            // No aplicar hit-stop si el joc ja està en pausa o en estat de menú
+            // Sense hit-stop en pausa ni als menús
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing)
             {
                 return;
             }
 
-            // No deixar que un micro hit-stop curt trepitgi una càmera lenta dramàtica més llarga (p. ex. mort del Boss)
+            // Un hit-stop curt no ha de tallar una càmera lenta més llarga (p. ex. la mort del boss)
             if (isHitStopActive && activeEffectRemaining > duration * 1.5f)
             {
                 return;
@@ -147,7 +138,7 @@ namespace Starfox.Core
                 yield return null;
             }
 
-            // Restablir escala normal de temps només si el joc continua en estat Playing
+            // Només es torna a timeScale 1 si el joc continua en Playing
             if (GameManager.Instance == null || GameManager.Instance.CurrentState == GameState.Playing)
             {
                 Time.timeScale = 1f;

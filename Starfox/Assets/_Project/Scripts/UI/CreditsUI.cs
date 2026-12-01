@@ -7,11 +7,6 @@ using Starfox.Core;
 
 namespace Starfox.UI
 {
-    /// <summary>
-    /// Controlador de l'escena de Crèdits.
-    /// Mostra la informació del projecte acadèmic FIB/UPC, tribut a Starfox 64,
-    /// autors, tecnologies i assets amb desplaçament automàtic i botó de retorn al Menú.
-    /// </summary>
     public class CreditsUI : MonoBehaviour
     {
         [Header("Contenidor de Crèdits")]
@@ -55,13 +50,13 @@ namespace Starfox.UI
         {
             bool pointerOverUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
-            // Accelera amb Espai, W, fletxa amunt o clic fora de botons UI
+            // Espai, W, fletxa amunt o clic fora dels botons acceleren el text
             isAccelerating = Input.GetKey(KeyCode.Space) ||
                              Input.GetKey(KeyCode.W) ||
                              Input.GetKey(KeyCode.UpArrow) ||
                              (Input.GetMouseButton(0) && !pointerOverUI);
 
-            // Tecla ESC o Retorn torna al menú
+            // ESC o Retorn tornen al menú
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             {
                 OnBackClicked();

@@ -3,10 +3,6 @@ using Starfox.Player;
 
 namespace Starfox.Level
 {
-    /// <summary>
-    /// Objecte recol·lible 1: Supply Ring.
-    /// Anell energètic daurat/platejat que restaura parcialment l'escut de la nau (+35).
-    /// </summary>
     public class SupplyRing : PickupBase
     {
         [Header("Efecte d'Escut")]

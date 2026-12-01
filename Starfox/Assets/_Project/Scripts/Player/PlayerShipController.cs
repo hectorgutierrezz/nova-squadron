@@ -3,10 +3,6 @@ using Starfox.Core;
 
 namespace Starfox.Player
 {
-    /// <summary>
-    /// Controla el moviment de la nau a l'espai local X/Y restringit pel raïl,
-    /// l'orientació visual (banking i pitch) i l'apuntat amb ratolí cap a un pla de mira 3D.
-    /// </summary>
     [DefaultExecutionOrder(-10)]
     [RequireComponent(typeof(ArwingShipHierarchy))]
     public class PlayerShipController : MonoBehaviour
@@ -133,9 +129,6 @@ namespace Starfox.Player
             }
         }
 
-        /// <summary>
-        /// Aplica un retrocés visual físic (Recoil) sobre el contenidor visual de la nau.
-        /// </summary>
         public void ApplyRecoil(float amount)
         {
             currentRecoilOffset = Mathf.Clamp(currentRecoilOffset + amount, 0f, 0.5f);
@@ -143,8 +136,8 @@ namespace Starfox.Player
 
         private void HandleMovement()
         {
-            float inputX = Input.GetAxis("Horizontal"); // A/D o Fletxes
-            float inputY = Input.GetAxis("Vertical");   // W/S o Fletxes
+            float inputX = Input.GetAxis("Horizontal"); // A/D o fletxes
+            float inputY = Input.GetAxis("Vertical");   // W/S o fletxes
 
             // Suavitzat independent del framerate sobre la velocitat objectiu
             Vector2 targetVel = new Vector2(inputX * horizontalSpeed, inputY * verticalSpeed);
@@ -155,7 +148,7 @@ namespace Starfox.Player
             localPos.x += currentVelocity.x * Time.deltaTime;
             localPos.y += currentVelocity.y * Time.deltaTime;
 
-            // Restringir als límits del raïl (si hi ha RailMover assignat)
+            // Límits del corredor definits al RailMover
             float limitX = railMover != null ? railMover.LimitX : 14f;
             float limitY = railMover != null ? railMover.LimitY : 8f;
 
@@ -231,17 +224,17 @@ namespace Starfox.Player
 
             Transform visuals = hierarchy != null ? hierarchy.VisualsContainer : transform;
 
-            // 1. Aplicació del Recoil físic suau (només si hi ha contenidor visual fill per no sobreescriure la nau)
+            // Retrocés: només si hi ha un contenidor Visuals, per no moure l'arrel de la nau
             currentRecoilOffset = Mathf.MoveTowards(currentRecoilOffset, 0f, recoilRecoverySpeed * Time.deltaTime);
             if (visuals != transform)
             {
                 visuals.localPosition = visualsInitialLocalPos + new Vector3(0f, 0f, -currentRecoilOffset);
             }
 
-            // 2. Rotació base (Pitch / Yaw / Roll) i Barrel Roll
+            // Rotació (pitch, yaw i roll) i barrel roll
             if (barrelRoll != null && barrelRoll.IsRolling)
             {
-                // Compondre el gir del Barrel Roll sobre la rotació base sense salts visuals
+                // El gir del barrel roll es compon sobre la rotació base per evitar salts
                 visuals.localRotation = smoothedVisualRotation * Quaternion.Euler(0f, 0f, barrelRoll.CurrentRollOffset);
             }
             else
@@ -249,7 +242,7 @@ namespace Starfox.Player
                 visuals.localRotation = smoothedVisualRotation;
             }
 
-            // 3. Illusion of Life: Acció Secundària a les ales (Wing Flex / Flaps) independent dels FPS
+            // Acció secundària: les ales es flexionen en girar, independentment dels FPS
             if (hierarchy != null)
             {
                 float targetFlex = inputX * maxWingFlexAngle;

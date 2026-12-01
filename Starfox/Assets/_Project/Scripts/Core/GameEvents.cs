@@ -3,9 +3,6 @@ using UnityEngine;
 
 namespace Starfox.Core
 {
-    /// <summary>
-    /// Bus d'esdeveniments estàtic per desacoblar el jugador, les armes, el HUD i el GameManager.
-    /// </summary>
     public static class GameEvents
     {
         // Estat global del joc
@@ -25,11 +22,11 @@ namespace Starfox.Core
 
         // Progrés i checkpoints
         public static event Action<int> OnCheckpointReached;      // índex (0: inici, 1: cp1, 2: cp2, 3: boss)
-        public static event Action<string, float> OnBossSpawned;  // nom del boss, màxima vida
+        public static event Action<string, float> OnBossSpawned;  // nom del boss, vida màxima
         public static event Action<float, float> OnBossHealthChanged; // vida actual, vida màxima
         public static event Action OnBossDefeated;
 
-        // Mètodes disparadors d'esdeveniments
+        // Mètodes per disparar els esdeveniments
         public static void TriggerGameStateChanged(GameState state) => OnGameStateChanged?.Invoke(state);
         public static void TriggerShieldChanged(float current, float max) => OnShieldChanged?.Invoke(current, max);
         public static void TriggerLivesChanged(int lives) => OnLivesChanged?.Invoke(lives);
@@ -46,9 +43,6 @@ namespace Starfox.Core
         public static void TriggerBossHealthChanged(float current, float max) => OnBossHealthChanged?.Invoke(current, max);
         public static void TriggerBossDefeated() => OnBossDefeated?.Invoke();
 
-        /// <summary>
-        /// Neteja tots els subscriptors estàtics en reiniciar el domini o Play Mode.
-        /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearAllListeners()
         {
