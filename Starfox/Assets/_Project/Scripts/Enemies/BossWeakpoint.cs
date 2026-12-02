@@ -37,6 +37,8 @@ namespace Starfox.Enemies
         private bool hasCachedInitialColor = false;
         private bool isVulnerable = true;
         private Coroutine flashCoroutine;
+        private float nextHitSoundTime = 0f;
+        private const float HitSoundCooldown = 0.3f;
         private AudioSource audioSource;
         private MaterialPropertyBlock propBlock;
 
@@ -126,9 +128,8 @@ namespace Starfox.Enemies
 
             if (!isVulnerable)
             {
-                // Amb l'escut actiu hi ha espurnes i so, però no dany
+                // Amb l'escut actiu només hi ha espurnes (sense so), i no fa dany
                 if (hitSparksVFX != null) hitSparksVFX.Play();
-                if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
                 return;
             }
 
@@ -137,7 +138,11 @@ namespace Starfox.Enemies
             float appliedDamage = prevHealth - currentHealth;
 
             if (hitSparksVFX != null) hitSparksVFX.Play();
-            if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
+            if (audioSource != null && hitSFX != null && Time.time >= nextHitSoundTime)
+            {
+                audioSource.PlayOneShot(hitSFX, 0.4f);
+                nextHitSoundTime = Time.time + HitSoundCooldown;
+            }
 
             if (currentHealth > 0f)
             {

@@ -11,9 +11,8 @@ namespace Starfox.Enemies
     {
         Dormant,
         Intro,
-        Phase1_Wings,
-        Phase2_CoreExposed,
-        Phase3_Enraged,
+        Phase1_Wings,     // fase 1: cal destruir les dues ales
+        Phase2_Core,      // fase 2: nucli exposat i el boss ataca més ràpid
         Defeated
     }
 
@@ -52,7 +51,7 @@ namespace Starfox.Enemies
         private float originalMissileInterval;
         private float originalSweepBeamInterval;
 
-        [Header("Feedback de Fase Crítica (<30%)")]
+        [Header("Feedback de la Fase 2")]
         [SerializeField] private Light[] emergencyAlarmLights;
         [SerializeField] private AudioClip alarmKlaxonSFX;
         [SerializeField] private ParticleSystem criticalSmokeVFX;
@@ -78,7 +77,6 @@ namespace Starfox.Enemies
         private float laserTimer = 0f;
         private float missileTimer = 0f;
         private float beamTimer = 0f;
-        private bool isEnraged = false;
         private bool isCoreExposed = false;
 
         public BossPhase CurrentPhase => currentPhase;
@@ -189,8 +187,8 @@ namespace Starfox.Enemies
         #region Moviment Flotant i Cinemàtica d'Arena
         private void UpdateBossMovement()
         {
-            float speedMultiplier = isEnraged ? 1.6f : 1.0f;
-            // hoverTime s'acumula sempre; així no hi ha un salt de posició en entrar a la fase enfurismada
+            float speedMultiplier = isCoreExposed ? 1.6f : 1.0f;
+            // hoverTime s'acumula sempre; així no hi ha un salt de posició en canviar de fase
             hoverTime += Time.deltaTime * hoverSpeed * speedMultiplier;
 
             // Trajectòria en forma de 8 (Lissajous)
@@ -229,7 +227,7 @@ namespace Starfox.Enemies
                 LaunchMissiles();
             }
 
-            // Feix escombrat, només amb el nucli exposat o en la fase enfurismada
+            // Feix escombrat, només a la fase 2
             if (isCoreExposed && sweepLaserBeam != null && !sweepLaserBeam.IsFiring)
             {
                 if (beamTimer >= sweepBeamInterval)
@@ -237,12 +235,6 @@ namespace Starfox.Enemies
                     beamTimer = 0f;
                     sweepLaserBeam.FireTelegraphedBeam(playerShip);
                 }
-            }
-
-            // Pas a la fase enfurismada
-            if (!isEnraged && currentHealth <= (maxHealth * 0.3f))
-            {
-                EnterEnragedPhase();
             }
         }
 
@@ -268,7 +260,7 @@ namespace Starfox.Enemies
         {
             if (bossMissilePrefab == null || missileLaunchPoints == null || missileLaunchPoints.Length == 0) return;
 
-            int count = isEnraged ? missileLaunchPoints.Length : 1;
+            int count = isCoreExposed ? missileLaunchPoints.Length : 1;
             for (int i = 0; i < count; i++)
             {
                 Transform lp = missileLaunchPoints[i % missileLaunchPoints.Length];
@@ -315,11 +307,6 @@ namespace Starfox.Enemies
             if (currentPhase == BossPhase.Dormant || currentPhase == BossPhase.Defeated) return;
 
             RecalculateBossHealth();
-
-            if (!isEnraged && currentHealth > 0f && currentHealth <= (maxHealth * 0.3f))
-            {
-                EnterEnragedPhase();
-            }
         }
 
         private void RecalculateBossHealth()
@@ -363,7 +350,7 @@ namespace Starfox.Enemies
 
             RecalculateBossHealth();
 
-            // Amb les dues ales abatudes s'exposa el nucli, també si ja s'havia entrat a Phase3_Enraged
+            // Amb les dues ales abatudes es passa a la fase 2
             bool leftDown = leftWingWeakpoint == null || leftWingWeakpoint.IsDestroyed;
             bool rightDown = rightWingWeakpoint == null || rightWingWeakpoint.IsDestroyed;
 
@@ -376,10 +363,7 @@ namespace Starfox.Enemies
         private void ExposeCorePhase()
         {
             isCoreExposed = true;
-            if (currentPhase < BossPhase.Phase2_CoreExposed)
-            {
-                currentPhase = BossPhase.Phase2_CoreExposed;
-            }
+            currentPhase = BossPhase.Phase2_Core;
 
             // Cau l'escut i el nucli comença a rebre dany
             if (coreShieldVisual != null)
@@ -391,24 +375,12 @@ namespace Starfox.Enemies
                 coreWeakpoint.SetVulnerable(true);
             }
 
-            if (CameraShake.Instance != null)
-            {
-                CameraShake.Instance.Shake(0.5f, 0.5f);
-            }
-        }
-
-        private void EnterEnragedPhase()
-        {
-            if (isEnraged) return;
-            isEnraged = true;
-            currentPhase = BossPhase.Phase3_Enraged;
-
+            // El boss s'enfada: dispara més sovint
             laserBurstInterval *= 0.65f;
             missileInterval *= 0.65f;
-            sweepBeamInterval *= 0.75f;
+            beamTimer = sweepBeamInterval * 0.5f; // el primer feix arriba aviat
 
             SetEmergencyLights(true);
-
             if (criticalSmokeVFX != null) criticalSmokeVFX.Play();
             if (audioSource != null && alarmKlaxonSFX != null) audioSource.PlayOneShot(alarmKlaxonSFX);
 
@@ -544,7 +516,6 @@ namespace Starfox.Enemies
 
             currentPhase = BossPhase.Dormant;
             currentHealth = maxHealth;
-            isEnraged = false;
             isCoreExposed = false;
             hoverTime = 0f;
             laserTimer = 0f;

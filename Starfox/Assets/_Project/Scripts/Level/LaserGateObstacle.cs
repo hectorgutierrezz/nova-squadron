@@ -51,6 +51,7 @@ namespace Starfox.Level
             {
                 beamAudioSource.clip = beamActiveLoopSFX;
                 beamAudioSource.loop = true;
+                beamAudioSource.volume = 0.3f; // el brunzit en bucle no ha de tapar la resta
             }
 
             waitActive = new WaitForSeconds(Mathf.Max(0.1f, activeDuration));

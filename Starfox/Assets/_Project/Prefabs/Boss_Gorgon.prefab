@@ -12511,7 +12511,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossWeakpoint
   weakpointName: RightWingCannon
-  maxHealth: 400
+  maxHealth: 200
   targetRenderer: {fileID: 9383093317123132}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.08
@@ -14911,7 +14911,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossWeakpoint
   weakpointName: LeftWingCannon
-  maxHealth: 400
+  maxHealth: 200
   targetRenderer: {fileID: 8568857038955964751}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.08
@@ -26843,7 +26843,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossWeakpoint
   weakpointName: ReactorCore
-  maxHealth: 700
+  maxHealth: 350
   targetRenderer: {fileID: 4109126140807557766}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.08

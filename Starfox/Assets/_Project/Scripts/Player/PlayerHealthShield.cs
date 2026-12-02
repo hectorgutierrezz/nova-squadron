@@ -181,7 +181,7 @@ namespace Starfox.Player
             // Alarma d'escut baix (<= 25%)
             if (currentShield > 0f && currentShield <= lowShieldThreshold && Time.time >= nextWarningSoundTime)
             {
-                nextWarningSoundTime = Time.time + 2.5f;
+                nextWarningSoundTime = Time.time + 8f;
                 if (audioSource != null && lowShieldWarningSFX != null)
                 {
                     audioSource.PlayOneShot(lowShieldWarningSFX);

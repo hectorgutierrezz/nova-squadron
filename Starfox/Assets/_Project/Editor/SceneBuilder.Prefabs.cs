@@ -542,9 +542,9 @@ namespace Starfox.EditorTools
             root.tag = "Boss";
             Model("Boss/Boss_MothershipHull", root.transform, "Hull", 30f);
 
-            var leftWing = BuildWeakpoint(root.transform, "LeftWingCannon", "Boss/Boss_DishCore", 9f, new Vector3(-19f, 1f, 2f), 400f);
-            var rightWing = BuildWeakpoint(root.transform, "RightWingCannon", "Boss/Boss_DishCore", 9f, new Vector3(19f, 1f, 2f), 400f);
-            var core = BuildWeakpoint(root.transform, "ReactorCore", "Boss/Boss_ReactorCore", 8f, new Vector3(0f, -1f, 13f), 700f);
+            var leftWing = BuildWeakpoint(root.transform, "LeftWingCannon", "Boss/Boss_DishCore", 9f, new Vector3(-19f, 1f, 2f), 200f);
+            var rightWing = BuildWeakpoint(root.transform, "RightWingCannon", "Boss/Boss_DishCore", 9f, new Vector3(19f, 1f, 2f), 200f);
+            var core = BuildWeakpoint(root.transform, "ReactorCore", "Boss/Boss_ReactorCore", 8f, new Vector3(0f, -1f, 13f), 350f);
 
             var shield = Primitive(PrimitiveType.Sphere, root.transform, "CoreShield", core.transform.localPosition, Vector3.one * 11f, matShield);
             shield.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

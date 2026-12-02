@@ -26,6 +26,7 @@ namespace Starfox.Player
 
         [Header("Àudio i VFX")]
         [SerializeField] private AudioSource audioSource;
+        [SerializeField] private float laserVolume = 0.3f; // el làser sona molt sovint, millor fluixet
         [SerializeField] private AudioClip laserSFX;
         [SerializeField] private ParticleSystem muzzleFlashVFX;
 
@@ -107,7 +108,7 @@ namespace Starfox.Player
 
             if (audioSource != null && laserSFX != null)
             {
-                audioSource.PlayOneShot(laserSFX);
+                audioSource.PlayOneShot(laserSFX, laserVolume);
             }
         }
 

@@ -22,6 +22,8 @@ namespace Starfox.Enemies
         [Header("Feedback de Dany")]
         [SerializeField] protected ParticleSystem hitVFX;
         [SerializeField] protected AudioSource audioSource;
+        [SerializeField] protected float hitSoundCooldown = 0.2f; // temps mínim entre sons d'impacte
+        protected float nextHitSoundTime = 0f;
         [SerializeField] protected AudioClip hitSFX;
 
         [Header("Seqüència de Mort (Prohibida desaparició sobtada)")]
@@ -193,7 +195,12 @@ namespace Starfox.Enemies
             currentHealth = Mathf.Max(0f, currentHealth - amount);
 
             if (hitVFX != null) hitVFX.Play();
-            if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
+            // No fem sonar l'impacte a cada tret, si no es fa pesat
+            if (audioSource != null && hitSFX != null && Time.time >= nextHitSoundTime)
+            {
+                audioSource.PlayOneShot(hitSFX, 0.5f);
+                nextHitSoundTime = Time.time + hitSoundCooldown;
+            }
 
             if (currentHealth <= 0f)
             {

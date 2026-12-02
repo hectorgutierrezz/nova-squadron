@@ -138,7 +138,7 @@ namespace Starfox.Enemies
             }
 
             if (muzzleVFX != null) muzzleVFX.Play();
-            if (audioSource != null && fireSFX != null) audioSource.PlayOneShot(fireSFX);
+            if (audioSource != null && fireSFX != null) audioSource.PlayOneShot(fireSFX, 0.5f);
         }
     }
 }

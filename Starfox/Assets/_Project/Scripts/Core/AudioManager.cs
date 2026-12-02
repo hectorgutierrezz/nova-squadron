@@ -51,6 +51,7 @@ namespace Starfox.Core
         private int lastLaserLevel = 1;
         private bool suppressResourceSFXNextSync = true;
         private bool alarmWasCriticalBeforePause = false;
+        private bool alarmAlreadyPlayed = false; // l'alarma només sona un cop per cada vegada que l'escut queda crític
 
         public float MasterVolume => masterVolume;
         public float MusicVolume => musicVolume;
@@ -108,7 +109,7 @@ namespace Starfox.Core
 
             // Font de l'alarma d'escut baix
             alarmSource = gameObject.AddComponent<AudioSource>();
-            alarmSource.loop = true;
+            alarmSource.loop = false; // abans sonava en bucle i era molt pesat
             alarmSource.playOnAwake = false;
             alarmSource.clip = lowShieldAlarmSFX;
             alarmSource.outputAudioMixerGroup = sfxGroup;
@@ -457,11 +458,16 @@ namespace Starfox.Core
 
             if (isCritical)
             {
-                StartAlarm();
+                if (!alarmAlreadyPlayed)
+                {
+                    StartAlarm();
+                    alarmAlreadyPlayed = true;
+                }
             }
             else
             {
                 StopAlarm();
+                alarmAlreadyPlayed = false;
             }
         }
 

@@ -143,7 +143,7 @@ namespace Starfox.Enemies
 
             // Avís previ: brillantor de càrrega i so
             if (chargeVFX != null) chargeVFX.Play();
-            if (audioSource != null && chargeSFX != null) audioSource.PlayOneShot(chargeSFX);
+            if (audioSource != null && chargeSFX != null) audioSource.PlayOneShot(chargeSFX, 0.5f);
 
             yield return new WaitForSeconds(chargeDuration);
 
@@ -177,7 +177,7 @@ namespace Starfox.Enemies
 
                     if (audioSource != null && laserSFX != null)
                     {
-                        audioSource.PlayOneShot(laserSFX);
+                        audioSource.PlayOneShot(laserSFX, 0.5f);
                     }
                 }
 

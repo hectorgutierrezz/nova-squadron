@@ -142,7 +142,7 @@ namespace Starfox.Enemies
 
                     if (audioSource != null && laserSFX != null)
                     {
-                        audioSource.PlayOneShot(laserSFX);
+                        audioSource.PlayOneShot(laserSFX, 0.5f);
                     }
                 }
 
