@@ -432,6 +432,10 @@ GameObject:
   - component: {fileID: 531528397}
   - component: {fileID: 531528396}
   - component: {fileID: 531528395}
+  - component: {fileID: 531528403}
+  - component: {fileID: 531528402}
+  - component: {fileID: 531528401}
+  - component: {fileID: 531528400}
   m_Layer: 0
   m_Name: Playership
   m_TagString: Player
@@ -568,6 +572,171 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.2, y: 1.1, z: 3.6}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &531528400
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531528393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d1ce9397e126804abe1fe042257bef1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Player.PlayerHealthShield
+  maxShield: 100
+  currentShield: 100
+  lowShieldThreshold: 25
+  postHitInvulnerabilityDuration: 0.5
+  respawnInvulnerabilityDuration: 2
+  defaultProjectileDamage: 20
+  defaultSolidCollisionDamage: 35
+  hitSparksVFX: {fileID: 0}
+  deathExplosionVFX: {fileID: 0}
+  deathExplosionPoolKey: BombExplosionVFX
+  audioSource: {fileID: 531528403}
+  hitSFX: {fileID: 8300000, guid: 8fe0c070bc3d0f6409eaadea061fe98b, type: 3}
+  deflectionSFX: {fileID: 8300000, guid: 3305066aa82f89549ba7697485dba465, type: 3}
+  lowShieldWarningSFX: {fileID: 0}
+  deathExplosionSFX: {fileID: 8300000, guid: be57c841a4936bb4cb6195011f37128e, type: 3}
+--- !u!114 &531528401
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531528393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb1499ec956532e43af5d5379d5ea3e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Player.BombWeapon
+  initialBombs: 3
+  maxBombs: 5
+  cooldownBetweenBombs: 1.5
+  bombPoolKey: PlayerBomb
+  audioSource: {fileID: 531528403}
+  launchSFX: {fileID: 8300000, guid: 7bbd3e416f230df4796192be9eb92f2b, type: 3}
+--- !u!114 &531528402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531528393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f6979290ec472940bbcced5a6e69ac5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Player.LaserWeapon
+  currentLevel: 1
+  fireRateLevel1: 3.5
+  fireRateLevel2: 4.5
+  fireRateLevel3: 6
+  damageLevel1: 25
+  damageLevel2: 30
+  damageLevel3: 40
+  laserPoolKey: PlayerLaser
+  audioSource: {fileID: 531528403}
+  laserSFX: {fileID: 8300000, guid: f9ed54555f4bef64aacb43e58415cd0d, type: 3}
+  muzzleFlashVFX: {fileID: 0}
+--- !u!82 &531528403
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531528393}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &551972102
 GameObject:
   m_ObjectHideFlags: 0
@@ -764,6 +933,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 551972103}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1335334703
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1335334705}
+  - component: {fileID: 1335334704}
+  m_Layer: 0
+  m_Name: ObjectPool
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1335334704
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1335334703}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d71b2a85fe957294c83cff372561984a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Core.ObjectPool
+  poolConfigurations:
+  - poolKey: PlayerLaser
+    prefab: {fileID: 4081185014001621539, guid: bf9b8f09c9ed4864a901b13229be10c0, type: 3}
+    initialSize: 30
+    maxSize: 60
+  - poolKey: PlayerBomb
+    prefab: {fileID: 8774065722741932234, guid: 37934a8f8edf63a4284260d495062f7e, type: 3}
+    initialSize: 8
+    maxSize: 16
+  - poolKey: LaserImpactVFX
+    prefab: {fileID: 7589665122936052610, guid: a8158bd88a8e08048bba092ce12ac984, type: 3}
+    initialSize: 15
+    maxSize: 30
+  - poolKey: BombExplosionVFX
+    prefab: {fileID: 8835108538936599259, guid: 25eb7bda5de3acb4aa35612ab4eb395a, type: 3}
+    initialSize: 8
+    maxSize: 20
+--- !u!4 &1335334705
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1335334703}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.60755, y: 0.55, z: 0.83432}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1480696051
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -774,11 +1004,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 8bb27481534bde241b74b27b3b8b5503, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 4.50212
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8bb27481534bde241b74b27b3b8b5503, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.92202
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8bb27481534bde241b74b27b3b8b5503, type: 3}
       propertyPath: m_LocalPosition.z
@@ -888,6 +1118,50 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 551972103}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2010277651
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2010277653}
+  - component: {fileID: 2010277652}
+  m_Layer: 0
+  m_Name: GameFeelHelper
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2010277652
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2010277651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69fcf45d682dff145ad950c131d7f961, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Starfox.Core.GameFeelHelper
+--- !u!4 &2010277653
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2010277651}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.60755, y: 0.55, z: 0.83432}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2118359004
 GameObject:
@@ -1009,3 +1283,5 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 910174622}
   - {fileID: 2118359008}
+  - {fileID: 1335334705}
+  - {fileID: 2010277653}
