@@ -293,7 +293,9 @@ namespace Starfox.Core
             tempObj.transform.position = position;
             AudioSource tempSource = tempObj.AddComponent<AudioSource>();
             tempSource.outputAudioMixerGroup = sfxGroup;
-            tempSource.spatialBlend = 0.7f;
+            tempSource.spatialBlend = 0.65f;
+            tempSource.minDistance = 45f;
+            tempSource.maxDistance = 250f;
             tempSource.PlayOneShot(clip, volumeScale * EffectiveSFXVolumeScale);
             Destroy(tempObj, clip.length + 0.1f);
         }

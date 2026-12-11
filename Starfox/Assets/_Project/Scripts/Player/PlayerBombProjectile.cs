@@ -131,9 +131,14 @@ namespace Starfox.Player
             if (explosionSFX != null)
             {
                 if (AudioManager.Instance != null)
-                    AudioManager.Instance.PlaySFXAtPosition(explosionSFX, transform.position);
+                {
+                    AudioManager.Instance.PlaySFX(explosionSFX, 1f);
+                }
                 else
-                    AudioSource.PlayClipAtPoint(explosionSFX, transform.position);
+                {
+                    Vector3 soundPos = Camera.main != null ? Camera.main.transform.position : transform.position;
+                    AudioSource.PlayClipAtPoint(explosionSFX, soundPos, 1f);
+                }
             }
 
             CameraShake.TriggerShake(0.35f, 0.45f);
