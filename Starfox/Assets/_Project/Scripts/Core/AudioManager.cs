@@ -37,6 +37,10 @@ namespace Starfox.Core
         [SerializeField] private AudioClip playerDeathSFX;
         [SerializeField] private AudioClip bossDefeatedSFX;
 
+        [Header("Mescla Base (Balanceig BGM vs SFX)")]
+        [Range(0.05f, 1f)]
+        [SerializeField] private float bgmBaseMixGain = 0.30f;
+
         [Header("Fonts d'Àudio")]
         private AudioSource bgmSourceA;
         private AudioSource bgmSourceB;
@@ -49,7 +53,7 @@ namespace Starfox.Core
 
         // Volums base configurables [0..1]
         private float masterVolume = 1f;
-        private float musicVolume = 0.8f;
+        private float musicVolume = 0.7f;
         private float sfxVolume = 1f;
         private float lastShieldAmount = 100f;
         private int lastBombsCount = 3;
@@ -181,7 +185,7 @@ namespace Starfox.Core
             isUsingSourceA = !isUsingSourceA;
         }
 
-        private float EffectiveMusicSourceVolume => (audioMixer != null && musicGroup != null) ? 1f : musicVolume;
+        private float EffectiveMusicSourceVolume => ((audioMixer != null && musicGroup != null) ? 1f : musicVolume) * bgmBaseMixGain;
         private float EffectiveSFXVolumeScale => (audioMixer != null && sfxGroup != null) ? 1f : sfxVolume;
 
         public void StopBGM(float fadeDuration = 1.0f)

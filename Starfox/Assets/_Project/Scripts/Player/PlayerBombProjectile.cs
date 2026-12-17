@@ -14,13 +14,19 @@ namespace Starfox.Player
     public class PlayerBombProjectile : MonoBehaviour
     {
         [Header("Cinemàtica")]
-        [Tooltip("Velocitat en espai món (amb raïl a 25 u/s, 62.5 u/s recorre 45u en 1.2s).")]
-        [SerializeField] private float speed = 62.5f;
-        [SerializeField] private float lifetime = 1.2f;
+        [Tooltip("Velocitat en espai món (80 u/s permet arribar fins al Boss a 60-80m i esquadrons llunyans).")]
+        [SerializeField] private float speed = 80f;
+        [SerializeField] private float lifetime = 1.45f;
+        [Tooltip("Radi de proximitat: detona automàticament en acostar-se a un enemic o punt dèbil del Boss.")]
+        [SerializeField] private float proximityFuseRadius = 6.5f;
+        [Tooltip("Assistència suau de guiatge (homing) cap a l'enemic més proper al con d'apuntat.")]
+        [SerializeField] private float homingTurnRate = 55f;
 
         [Header("Dany en Àrea (Explosió)")]
-        [SerializeField] private float explosionRadius = 15f;
-        [SerializeField] private float baseDamage = 150f;
+        [SerializeField] private float explosionRadius = 24f;
+        [SerializeField] private float baseDamage = 180f;
+        [Tooltip("Multiplicador de dany contra punts dèbils del Boss perquè les bombes no saltin fases d'un sol tret.")]
+        [SerializeField] private float bossWeakpointDamageMultiplier = 0.65f;
 
         [Header("Pools & VFX")]
         [SerializeField] private string bombPoolKey = "PlayerBomb";
@@ -29,8 +35,11 @@ namespace Starfox.Player
 
         private float currentLifetime = 0f;
         private bool hasDetonated = false;
+        private Transform lockedTarget;
         private TrailRenderer[] cachedTrails;
         private ParticleSystem[] cachedParticles;
+
+        public bool IsActiveInFlight => gameObject.activeInHierarchy && !hasDetonated;
 
         private void Awake()
         {
@@ -53,6 +62,7 @@ namespace Starfox.Player
         {
             currentLifetime = 0f;
             hasDetonated = false;
+            lockedTarget = null;
 
             if (cachedTrails != null)
             {
@@ -62,6 +72,47 @@ namespace Starfox.Player
             {
                 for (int i = 0; i < cachedParticles.Length; i++) { cachedParticles[i].Clear(true); cachedParticles[i].Play(true); }
             }
+
+            AcquireSoftTarget();
+        }
+
+        private void AcquireSoftTarget()
+        {
+            Collider[] candidates = Physics.OverlapSphere(transform.position + transform.forward * 55f, 55f);
+            float bestScore = float.MaxValue;
+            Transform best = null;
+
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                Collider c = candidates[i];
+                if (c == null || c.CompareTag("Player")) continue;
+                IDamageable dmg = c.TryGetComponent<IDamageable>(out var d) ? d : c.GetComponentInParent<IDamageable>();
+                if (dmg == null || dmg.IsDead) continue;
+
+                // Només guiar cap a enemics o punts dèbils del Boss (no edificis)
+                if (!c.CompareTag("Enemy") && !c.CompareTag("Boss") &&
+                    c.GetComponentInParent<EnemyBase>() == null &&
+                    c.GetComponentInParent<BossWeakpoint>() == null)
+                {
+                    continue;
+                }
+
+                Vector3 toTarget = c.bounds.center - transform.position;
+                float dist = toTarget.magnitude;
+                if (dist < 4f || dist > 110f) continue;
+
+                float angle = Vector3.Angle(transform.forward, toTarget);
+                if (angle > 24f) continue;
+
+                float score = angle * 2.5f + dist * 0.25f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = c.transform;
+                }
+            }
+
+            lockedTarget = best;
         }
 
         private void Update()
@@ -69,7 +120,61 @@ namespace Starfox.Player
             if (hasDetonated || Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            transform.position += transform.forward * (speed * Time.deltaTime);
+            // Guiatge suau cap a l'objectiu adquirit (estil Smart Bomb de Starfox 64)
+            if (lockedTarget != null && lockedTarget.gameObject.activeInHierarchy)
+            {
+                IDamageable dmg = lockedTarget.GetComponentInParent<IDamageable>();
+                if (dmg != null && !dmg.IsDead)
+                {
+                    Vector3 toTarget = lockedTarget.position - transform.position;
+                    if (toTarget.sqrMagnitude > 1f)
+                    {
+                        Quaternion desired = Quaternion.LookRotation(toTarget.normalized);
+                        transform.rotation = Quaternion.RotateTowards(transform.rotation, desired, homingTurnRate * Time.deltaTime);
+                    }
+                }
+                else
+                {
+                    lockedTarget = null;
+                }
+            }
+
+            float stepDist = speed * Time.deltaTime;
+
+            // Swept SphereCast anti-tunneling
+            if (Physics.SphereCast(transform.position, 1.1f, transform.forward, out RaycastHit hit, stepDist, ~0, QueryTriggerInteraction.Collide))
+            {
+                if (!ShouldIgnoreCollider(hit.collider))
+                {
+                    transform.position = hit.point;
+                    Detonate();
+                    return;
+                }
+            }
+
+            transform.position += transform.forward * stepDist;
+
+            // Espoleta de proximitat: detona en passar a prop d'un enemic o punt dèbil del Boss
+            if (currentLifetime > 0.08f && proximityFuseRadius > 0f)
+            {
+                Collider[] nearby = Physics.OverlapSphere(transform.position, proximityFuseRadius);
+                for (int i = 0; i < nearby.Length; i++)
+                {
+                    Collider c = nearby[i];
+                    if (c == null || c.CompareTag("Player") || c.transform.IsChildOf(transform)) continue;
+                    if (c.CompareTag("Enemy") || c.CompareTag("Boss") ||
+                        c.GetComponentInParent<EnemyBase>() != null ||
+                        c.GetComponentInParent<BossWeakpoint>() != null)
+                    {
+                        IDamageable dmg = c.TryGetComponent<IDamageable>(out var d) ? d : c.GetComponentInParent<IDamageable>();
+                        if (dmg != null && !dmg.IsDead)
+                        {
+                            Detonate();
+                            return;
+                        }
+                    }
+                }
+            }
 
             currentLifetime += Time.deltaTime;
             if (currentLifetime >= lifetime)
@@ -78,26 +183,29 @@ namespace Starfox.Player
             }
         }
 
-        private void OnTriggerEnter(Collider other)
+        private bool ShouldIgnoreCollider(Collider other)
         {
-            if (hasDetonated) return;
-
-            // Ignorar la nau del jugador, els propis projectils i triggers invisibles de nivell/pickups/làsers enemics
-            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return;
-            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return;
-            if (other.GetComponent<EnemyLaserProjectile>() != null) return;
+            if (other == null) return true;
+            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerShipController>() != null) return true;
+            if (other.GetComponent<PlayerLaserProjectile>() != null || other.GetComponent<PlayerBombProjectile>() != null) return true;
+            if (other.GetComponent<EnemyLaserProjectile>() != null) return true;
             if (other.GetComponent<Starfox.Level.CheckpointTrigger>() != null ||
                 other.GetComponent<Starfox.Level.WaveTrigger>() != null ||
-                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return;
+                other.GetComponentInParent<Starfox.Level.PickupBase>() != null) return true;
             if (other.isTrigger &&
                 other.GetComponentInParent<IDamageable>() == null &&
                 !other.CompareTag("Obstacle") &&
                 !other.CompareTag("Building") &&
                 !other.CompareTag("Environment"))
             {
-                return;
+                return true;
             }
+            return false;
+        }
 
+        private void OnTriggerEnter(Collider other)
+        {
+            if (hasDetonated || ShouldIgnoreCollider(other)) return;
             Detonate();
         }
 
@@ -106,9 +214,11 @@ namespace Starfox.Player
             if (hasDetonated) return;
             hasDetonated = true;
 
-            // Dany en àrea amb OverlapSphere evitant aplicar doble dany al mateix objectiu amb múltiples colliders
+            // Dany en àrea amb OverlapSphere: recollim primer els objectius vàlids ABANS d'aplicar dany
+            // (evita que destruir les dues ales en el mateix frame exposi i danyi el nucli protegit en el mateix bucle!)
             Collider[] hits = Physics.OverlapSphere(transform.position, explosionRadius);
             HashSet<IDamageable> damagedTargets = new HashSet<IDamageable>();
+            List<IDamageable> targetsToDamage = new List<IDamageable>();
             foreach (var hit in hits)
             {
                 if (hit.CompareTag("Player") || hit.transform.IsChildOf(transform)) continue;
@@ -116,10 +226,20 @@ namespace Starfox.Player
                     ? directTarget
                     : hit.GetComponentInParent<IDamageable>();
 
-                if (target != null && damagedTargets.Add(target))
+                if (target == null || target.IsDead) continue;
+                if (target is BossWeakpoint wp && !wp.IsVulnerable) continue;
+
+                if (damagedTargets.Add(target))
                 {
-                    target.TakeDamage(baseDamage);
+                    targetsToDamage.Add(target);
                 }
+            }
+
+            for (int i = 0; i < targetsToDamage.Count; i++)
+            {
+                IDamageable target = targetsToDamage[i];
+                float dmg = target is BossWeakpoint ? baseDamage * bossWeakpointDamageMultiplier : baseDamage;
+                target.TakeDamage(dmg);
             }
 
             // Invocar VFX d'explosió del pool

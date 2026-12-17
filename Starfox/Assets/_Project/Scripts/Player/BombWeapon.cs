@@ -26,6 +26,7 @@ namespace Starfox.Player
 
         private PlayerShipController controller;
         private ArwingShipHierarchy hierarchy;
+        private PlayerBombProjectile activeBomb;
         private float nextBombTime = 0f;
 
         private void Awake()
@@ -45,10 +46,18 @@ namespace Starfox.Player
             if (Time.timeScale <= 0f) return;
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Playing) return;
 
-            // Disparar amb el botó dret del ratolí (RMB)
-            if (Input.GetMouseButtonDown(1) && Time.time >= nextBombTime && CurrentBombs > 0)
+            // Botó dret del ratolí (RMB): si ja hi ha una bomba volant, detonar-la remotament (estil Starfox 64!)
+            if (Input.GetMouseButtonDown(1))
             {
-                LaunchBomb();
+                if (activeBomb != null && activeBomb.IsActiveInFlight)
+                {
+                    activeBomb.Detonate();
+                    activeBomb = null;
+                }
+                else if (Time.time >= nextBombTime && CurrentBombs > 0)
+                {
+                    LaunchBomb();
+                }
             }
         }
 
@@ -83,6 +92,7 @@ namespace Starfox.Player
             GameObject bombObj = ObjectPool.Instance.Spawn(bombPoolKey, muzzle.position, rotation);
             if (bombObj == null) return;
 
+            activeBomb = bombObj.GetComponent<PlayerBombProjectile>();
             CurrentBombs--;
             nextBombTime = Time.time + cooldownBetweenBombs;
             GameEvents.TriggerBombsChanged(CurrentBombs);
