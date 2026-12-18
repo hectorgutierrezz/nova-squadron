@@ -67,6 +67,12 @@ namespace Starfox.Player
             GameEvents.TriggerBombsChanged(CurrentBombs);
         }
 
+        public void SetBombs(int amount)
+        {
+            CurrentBombs = Mathf.Clamp(amount, 0, maxBombs);
+            GameEvents.TriggerBombsChanged(CurrentBombs);
+        }
+
         public void ResetBombs()
         {
             CurrentBombs = initialBombs;

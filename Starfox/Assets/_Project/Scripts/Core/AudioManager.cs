@@ -60,6 +60,8 @@ namespace Starfox.Core
         private int lastLaserLevel = 1;
         private bool suppressResourceSFXNextSync = true;
         private bool alarmWasCriticalBeforePause = false;
+        private bool alarmAlreadyPlayed = false; // l'alarma només sona un cop cada vegada que l'escut queda crític
+        private const float AlarmDuration = 1.5f; // el clip dura 5 s, en fem sonar només el principi
 
         public float MasterVolume => masterVolume;
         public float MusicVolume => musicVolume;
@@ -117,7 +119,7 @@ namespace Starfox.Core
 
             // Canal dedicat a l'alarma d'escut baix
             alarmSource = gameObject.AddComponent<AudioSource>();
-            alarmSource.loop = true;
+            alarmSource.loop = false; // en bucle es feia molt pesat
             alarmSource.playOnAwake = false;
             alarmSource.clip = lowShieldAlarmSFX;
             alarmSource.outputAudioMixerGroup = sfxGroup;
@@ -355,7 +357,7 @@ namespace Starfox.Core
 
             if (alarmSource != null && alarmSource.isPlaying)
             {
-                alarmSource.volume = EffectiveSFXVolumeScale * 0.7f;
+                alarmSource.volume = EffectiveSFXVolumeScale * 0.35f;
             }
         }
 
@@ -477,11 +479,16 @@ namespace Starfox.Core
 
             if (isCritical)
             {
-                StartAlarm();
+                if (!alarmAlreadyPlayed)
+                {
+                    StartAlarm();
+                    alarmAlreadyPlayed = true;
+                }
             }
             else
             {
                 StopAlarm();
+                alarmAlreadyPlayed = false;
             }
         }
 
@@ -491,8 +498,10 @@ namespace Starfox.Core
             if (!alarmSource.isPlaying)
             {
                 alarmSource.clip = lowShieldAlarmSFX;
-                alarmSource.volume = EffectiveSFXVolumeScale * 0.7f;
+                alarmSource.volume = EffectiveSFXVolumeScale * 0.35f;
                 alarmSource.Play();
+                CancelInvoke(nameof(StopAlarm));
+                Invoke(nameof(StopAlarm), AlarmDuration);
             }
         }
 

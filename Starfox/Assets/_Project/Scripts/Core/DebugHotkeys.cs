@@ -13,6 +13,14 @@ namespace Starfox.Core
         [SerializeField] private bool enableHotkeys = true;
 
         private PlayerHealthShield playerHealth;
+        private LaserWeapon laserWeapon;
+        private BombWeapon bombWeapon;
+
+        // Powerups que portava la nau l'últim cop que va arribar a cada checkpoint (0: inici, 1, 2, 3: boss)
+        private int[] savedLaserLevel = new int[4];
+        private int[] savedBombs = new int[4];
+        private bool[] hasSavedPowerups = new bool[4];
+        private int lastCheckpointIndex = 0;
 
         private void Awake()
         {
@@ -20,10 +28,14 @@ namespace Starfox.Core
             {
                 playerHealth = FindAnyObjectByType<PlayerHealthShield>();
             }
+            laserWeapon = FindAnyObjectByType<LaserWeapon>();
+            bombWeapon = FindAnyObjectByType<BombWeapon>();
         }
 
         private void Update()
         {
+            SavePowerupsIfNewCheckpoint();
+
             if (!enableHotkeys) return;
 
             // Tecla 0: Inici del Nivell
@@ -73,20 +85,52 @@ namespace Starfox.Core
                 }
             }
 
-            // Restablir armes si es torna a l'inici (0) o es recupera des de Game Over
-            if (checkpointIndex == 0 || wasGameOver)
+            // A l'inici (0) es comença amb les armes per defecte.
+            // A la resta de checkpoints es recuperen els powerups que es portaven en passar-hi.
+            if (checkpointIndex == 0)
             {
-                var laserWeapon = FindAnyObjectByType<LaserWeapon>();
-                if (laserWeapon != null) laserWeapon.ResetLaserLevel();
-
-                var bombWeapon = FindAnyObjectByType<BombWeapon>();
-                if (bombWeapon != null) bombWeapon.ResetBombs();
+                ResetPowerups();
+            }
+            else if (hasSavedPowerups[checkpointIndex])
+            {
+                RestorePowerups(checkpointIndex);
+            }
+            else if (wasGameOver)
+            {
+                ResetPowerups();
             }
 
             // Teletransport únic i determinista (restableix escut, raïl, triggers, onades, boss i HUD)
             CheckpointManager.Instance.TeleportToCheckpoint(checkpointIndex, resetShipPosition: true);
 
             Debug.Log($"[DebugHotkeys] Salt executat a: {checkpointName} (Index {checkpointIndex})");
+        }
+
+        // Quan el GameManager canvia de checkpoint (trigger del nivell o arribada al boss) es guarden les armes
+        private void SavePowerupsIfNewCheckpoint()
+        {
+            if (GameManager.Instance == null) return;
+
+            int index = GameManager.Instance.CurrentCheckpointIndex;
+            if (index == lastCheckpointIndex) return;
+            lastCheckpointIndex = index;
+
+            if (index < 1 || index > 3) return;
+            if (laserWeapon != null) savedLaserLevel[index] = laserWeapon.CurrentLevel;
+            if (bombWeapon != null) savedBombs[index] = bombWeapon.CurrentBombs;
+            hasSavedPowerups[index] = true;
+        }
+
+        private void RestorePowerups(int index)
+        {
+            if (laserWeapon != null) laserWeapon.SetLaserLevel(savedLaserLevel[index]);
+            if (bombWeapon != null) bombWeapon.SetBombs(savedBombs[index]);
+        }
+
+        private void ResetPowerups()
+        {
+            if (laserWeapon != null) laserWeapon.ResetLaserLevel();
+            if (bombWeapon != null) bombWeapon.ResetBombs();
         }
     }
 }

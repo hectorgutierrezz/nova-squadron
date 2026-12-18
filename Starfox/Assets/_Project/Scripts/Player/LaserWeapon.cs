@@ -70,6 +70,12 @@ namespace Starfox.Player
             GameEvents.TriggerLaserLevelChanged(currentLevel);
         }
 
+        public void SetLaserLevel(int level)
+        {
+            currentLevel = Mathf.Clamp(level, 1, 3);
+            GameEvents.TriggerLaserLevelChanged(currentLevel);
+        }
+
         public void ResetLaserLevel()
         {
             currentLevel = 1;

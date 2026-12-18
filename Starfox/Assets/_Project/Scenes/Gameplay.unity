@@ -2941,7 +2941,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossWeakpoint
   weakpointName: Nucli Reactor
-  maxHealth: 600
+  maxHealth: 300
   targetRenderer: {fileID: 42659354}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.08
@@ -55981,7 +55981,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossWeakpoint
   weakpointName: "Can\xF3 d'Ala Esquerre"
-  maxHealth: 600
+  maxHealth: 250
   targetRenderer: {fileID: 1336083972}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.08
@@ -56131,7 +56131,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossWeakpoint
   weakpointName: "Can\xF3 d'Ala Dret"
-  maxHealth: 600
+  maxHealth: 250
   targetRenderer: {fileID: 1350921059}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   hitFlashDuration: 0.08

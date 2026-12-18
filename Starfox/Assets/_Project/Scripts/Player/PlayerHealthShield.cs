@@ -20,7 +20,6 @@ namespace Starfox.Player
         [Header("Escut del Jugador")]
         [SerializeField] private float maxShield = 100f;
         [SerializeField] private float currentShield = 100f;
-        [SerializeField] private float lowShieldThreshold = 25f;
 
         [Header("Invulnerabilitat i I-Frames")]
         [Tooltip("Temps d'invulnerabilitat temporal després de rebre un impacte.")]
@@ -41,7 +40,6 @@ namespace Starfox.Player
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip hitSFX;
         [SerializeField] private AudioClip deflectionSFX;
-        [SerializeField] private AudioClip lowShieldWarningSFX;
         [SerializeField] private AudioClip deathExplosionSFX;
 
         private ArwingShipHierarchy hierarchy;
@@ -54,7 +52,6 @@ namespace Starfox.Player
 
         private bool isDead = false;
         private bool isInvulnerable = false;
-        private float nextWarningSoundTime = 0f;
         private float nextContinuousFeedbackTime = 0f;
         private Coroutine invulnerabilityCoroutine;
         private List<Renderer> cachedRenderers = new List<Renderer>();
@@ -188,18 +185,10 @@ namespace Starfox.Player
             {
                 GameEvents.TriggerPlayerDamaged();
                 if (hitSparksVFX != null) hitSparksVFX.Play();
-                if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX);
+                if (audioSource != null && hitSFX != null) audioSource.PlayOneShot(hitSFX, 0.6f);
             }
 
-            // Alarma d'escut baix (<= 25%)
-            if (currentShield > 0f && currentShield <= lowShieldThreshold && Time.time >= nextWarningSoundTime)
-            {
-                nextWarningSoundTime = Time.time + 2.5f;
-                if (audioSource != null && lowShieldWarningSFX != null)
-                {
-                    audioSource.PlayOneShot(lowShieldWarningSFX);
-                }
-            }
+            // L'alarma d'escut baix la fa sonar l'AudioManager (un sol cop), aquí no cal repetir-la
 
             if (currentShield <= 0f)
             {
@@ -307,7 +296,6 @@ namespace Starfox.Player
         private void HandlePlayerRespawned(Vector3 newPosition)
         {
             isDead = false;
-            nextWarningSoundTime = 0f;
             nextContinuousFeedbackTime = 0f;
             currentShield = maxShield;
             GameEvents.TriggerShieldChanged(currentShield, maxShield);
