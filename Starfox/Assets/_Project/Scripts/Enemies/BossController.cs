@@ -19,7 +19,7 @@ namespace Starfox.Enemies
     public class BossController : MonoBehaviour
     {
         [Header("Identificació i Vida Global")]
-        [SerializeField] private string bossDisplayName = "NAU NODRISSA 'GORGON-64'";
+        [SerializeField] private string bossDisplayName = "NAU NODRISSA 'GORGON'";
         [SerializeField] private float maxHealth = 600f;
         private float currentHealth;
 

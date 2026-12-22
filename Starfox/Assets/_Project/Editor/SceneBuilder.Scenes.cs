@@ -613,7 +613,7 @@ namespace Starfox.EditorTools
             var lives = Label(root, "LivesText", "x3", 34f, topRight, new Vector2(-110f, -50f), new Vector2(120f, 44f), TextAlignmentOptions.Left);
             Label(root, "BombsLabel", "BOMBES", 26f, topRight, new Vector2(-260f, -95f), new Vector2(160f, 40f), TextAlignmentOptions.Right, titleFont, UIAccent);
             var bombs = Label(root, "BombsText", "x3", 34f, topRight, new Vector2(-110f, -95f), new Vector2(120f, 44f), TextAlignmentOptions.Left);
-            var laser = Label(root, "LaserText", "LASER: SINGLE", 24f, topRight, new Vector2(-190f, -140f), new Vector2(320f, 40f), TextAlignmentOptions.Right);
+            var laser = Label(root, "LaserText", "LASER: NIVELL 1", 24f, topRight, new Vector2(-190f, -140f), new Vector2(320f, 40f), TextAlignmentOptions.Right);
 
             // Barra del boss
             var bossContainer = Rect(root, "BossBar", new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(760f, 90f));
@@ -751,7 +751,7 @@ namespace Starfox.EditorTools
 
             var canvas = CreateCanvas("MenuCanvas");
             Transform root = canvas.transform;
-            var title = Label(root, "Title", "RAIL SQUADRON", 120f, new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(1600f, 160f),
+            var title = Label(root, "Title", "NOVA SQUADRON", 120f, new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(1600f, 160f),
                 TextAlignmentOptions.Center, titleFont, new Color(1f, 0.82f, 0.3f));
             Label(root, "Subtitle", "Exercici 3D · Videojocs (FIB-UPC) 2026/27", 30f, new Vector2(0.5f, 1f), new Vector2(0f, -270f),
                 new Vector2(1400f, 50f), TextAlignmentOptions.Center, bodyFont, UIAccent);
@@ -833,10 +833,10 @@ namespace Starfox.EditorTools
         private static string CreditsText()
         {
             return
-                "<size=72><color=#FFD24D>RAIL SQUADRON</color></size>\n" +
+                "<size=72><color=#FFD24D>NOVA SQUADRON</color></size>\n" +
                 "Exercici 3D - Videojocs (VJ)\nFacultat d'Informàtica de Barcelona (UPC) · Curs 2026/27\n\n" +
-                "<color=#73F2FF>DESENVOLUPAMENT</color>\nHector Gutierrez\n\n" +
-                "<color=#73F2FF>INSPIRAT EN</color>\nStar Fox 64 (Nintendo, 1997)\n\n" +
+                "<color=#73F2FF>DESENVOLUPAMENT</color>\nHector Gutierrez\nJan Diez de los Rios\n\n" +
+                "<color=#73F2FF>INSPIRAT EN</color>\nEls rail shooters clàssics dels anys 90\n\n" +
                 "<color=#73F2FF>MODELS 3D, PARTÍCULES, UI I EFECTES DE SO</color>\nKenney (kenney.nl) - llicència CC0\n\n" +
                 "<color=#73F2FF>TEXTURES DE TERRENY I ROCA</color>\nambientCG (ambientcg.com) - llicència CC0\n\n" +
                 "<color=#73F2FF>MÚSICA</color>\n\"Space Fighter Loop\", \"Retro Future Clean\", \"Volatile Reaction\"\n" +

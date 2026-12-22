@@ -121259,7 +121259,7 @@ MonoBehaviour:
   railSpeed: 25
   bossArenaZ: 6375
   segments:
-  - segmentName: Sector Corneria - Entrada Urbana
+  - segmentName: "Sector Urb\xE0 - Entrada a la ciutat"
     startZ: 0
     endZ: 2375
     checkpointIndex: 0
@@ -154622,7 +154622,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'LASER: SINGLE'
+  m_text: 'LASER: NIVELL 1'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 6bd86d920a6ee263c8171825e206e379, type: 2}
   m_sharedMaterial: {fileID: -6317490616665386079, guid: 6bd86d920a6ee263c8171825e206e379, type: 2}

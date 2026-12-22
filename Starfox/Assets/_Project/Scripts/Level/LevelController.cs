@@ -31,7 +31,7 @@ namespace Starfox.Level
         {
             new LevelSegment
             {
-                segmentName = "Sector Corneria - Entrada Urbana",
+                segmentName = "Sector Urbà - Entrada a la ciutat",
                 startZ = 0f,
                 endZ = 2375f,
                 checkpointIndex = 0,

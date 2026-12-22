@@ -76,3 +76,7 @@ Binari/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Fitxers de lliurament locals
+Entrega_Final/
+*.zip

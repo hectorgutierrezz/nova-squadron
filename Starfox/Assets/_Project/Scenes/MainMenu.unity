@@ -4802,7 +4802,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: RAIL SQUADRON
+  m_text: NOVA SQUADRON
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 191f46e30744189c0b1be9e14dbdb788, type: 2}
   m_sharedMaterial: {fileID: 7774853689073086594, guid: 191f46e30744189c0b1be9e14dbdb788, type: 2}

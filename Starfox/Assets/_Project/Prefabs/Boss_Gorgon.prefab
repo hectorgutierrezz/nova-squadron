@@ -7417,7 +7417,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ec0daeca9e7daad418bb86ccc2115c7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossController
-  bossDisplayName: NAU NODRISSA 'GORGON-64'
+  bossDisplayName: NAU NODRISSA 'GORGON'
   maxHealth: 600
   leftWingWeakpoint: {fileID: 2073935451674935459}
   rightWingWeakpoint: {fileID: 5165829301632109590}
