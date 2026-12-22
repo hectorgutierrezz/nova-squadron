@@ -28913,7 +28913,7 @@ MonoBehaviour:
   railSpeed: 25
   bossArenaZ: 6375
   segments:
-  - segmentName: Sector Corneria - Entrada Urbana
+  - segmentName: "Sector Urb\xE0 - Entrada a la ciutat"
     startZ: 0
     endZ: 2375
     checkpointIndex: 0
@@ -52241,7 +52241,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: NAU NODRISSA 'GORGON-64'
+  m_text: NAU NODRISSA 'GORGON'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 78b31da00436e0a4287aebbc9f80c685, type: 2}
   m_sharedMaterial: {fileID: 4903445513078865790, guid: 78b31da00436e0a4287aebbc9f80c685, type: 2}
@@ -70473,7 +70473,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ec0daeca9e7daad418bb86ccc2115c7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Starfox.Enemies.BossController
-  bossDisplayName: NAU NODRISSA 'GORGON-64'
+  bossDisplayName: NAU NODRISSA 'GORGON'
   maxHealth: 1200
   leftWingWeakpoint: {fileID: 1336083970}
   rightWingWeakpoint: {fileID: 1350921057}

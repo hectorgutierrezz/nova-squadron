@@ -3645,9 +3645,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'STARFOX 64
+  m_text: 'NOVA SQUADRON
 
-    <size=34><color=#4FD1FF>CORNERIA ASSAULT</color></size>'
+    <size=34><color=#4FD1FF>RAIL SHOOTER 3D</color></size>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 78b31da00436e0a4287aebbc9f80c685, type: 2}
   m_sharedMaterial: {fileID: 4903445513078865790, guid: 78b31da00436e0a4287aebbc9f80c685, type: 2}

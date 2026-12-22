@@ -271,15 +271,15 @@ namespace Starfox.UI
             switch (level)
             {
                 case 1:
-                    laserLevelText.text = "LASER: SINGLE";
+                    laserLevelText.text = "LASER: NIVELL 1";
                     laserLevelText.color = Color.cyan;
                     break;
                 case 2:
-                    laserLevelText.text = "LASER: TWIN";
+                    laserLevelText.text = "LASER: NIVELL 2";
                     laserLevelText.color = Color.green;
                     break;
                 case 3:
-                    laserLevelText.text = "LASER: HYPER";
+                    laserLevelText.text = "LASER: NIVELL 3";
                     laserLevelText.color = new Color(1f, 0.4f, 0f);
                     break;
                 default:
